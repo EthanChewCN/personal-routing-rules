@@ -1,0 +1,48 @@
+name: build-rules
+
+on:
+  schedule:
+    - cron: '0 22 * * *'  # Daily 06:00 Asia/Singapore
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch upstream sources
+        run: |
+          set -euo pipefail
+          mkdir -p src/sukka
+          git clone --depth 1 https://github.com/v2fly/domain-list-community.git src/dlc
+          curl --fail -sSL -o src/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
+          base=https://ruleset.skk.moe/List
+          curl --fail -sSL -o src/sukka/domainset_cdn.conf        $base/domainset/cdn.conf
+          curl --fail -sSL -o src/sukka/non_ip_cdn.conf           $base/non_ip/cdn.conf
+          curl --fail -sSL -o src/sukka/domainset_apple_cdn.conf  $base/domainset/apple_cdn.conf
+          curl --fail -sSL -o src/sukka/non_ip_microsoft_cdn.conf $base/non_ip/microsoft_cdn.conf
+          curl --fail -sSL -o src/sukka/domainset_download.conf   $base/domainset/download.conf
+          curl --fail -sSL -o src/sukka/non_ip_download.conf      $base/non_ip/download.conf
+          curl --fail -sSL -o src/sukka/non_ip_stream.conf        $base/non_ip/stream.conf
+          curl --fail -sSL -o src/sukka/ip_stream.conf            $base/ip/stream.conf
+
+      - name: Build rule sets
+        run: |
+          python3 build.py
+          cp dist/*.list dist/README.md dist/RELATIONS.md dist/LOSSES.md .
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- '*.list' README.md RELATIONS.md LOSSES.md
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "Rebuild rule sets from upstream sources"
+            git push
+          fi
