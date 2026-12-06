@@ -5,6 +5,7 @@ Local build only. Outputs to dist/.
 """
 import datetime
 import ipaddress
+import json
 import os
 import re
 import sys
@@ -479,6 +480,233 @@ def convert_entries(entries):
             lines.append(ln)
     return lines, losses, converted
 
+# ---------------------------------------------------------------- regexp -> JS (SCRIPT rules)
+#
+# Patterns that cannot become DOMAIN-WILDCARD lines take a second route:
+# they are shipped in regexp-rules.js and evaluated by Surge rule scripts
+# (SCRIPT rules), which run the original patterns in JavaScript RegExp
+# against $request.hostname. JavaScript accepts almost everything RE2
+# accepts, but a few constructs differ or are missing; analyze_js()
+# classifies each pattern:
+#   * verbatim — compiles in JS with identical hostname semantics;
+#   * leading "(?i)" — stripped; equivalence is restored by lowercasing
+#     the hostname in the script and lowercasing the pattern's literal
+#     and character-class letters here (escape letters keep their case:
+#     \S, \W, \D change meaning if lowercased);
+#   * "(?P<name>" — rewritten to JS syntax "(?<name>" (pure syntax; the
+#     group matches identically);
+#   * "\A" / "\z" — rewritten to "^" / "$" (identical in the non-multiline
+#     mode both engines use by default);
+#   * anything else exotic (POSIX classes [[:alpha:]], \p{...} unicode
+#     properties, \x{...} hex escapes, inline flag groups, backslash-digit
+#     octal/backreference ambiguity) — excluded; the entry stays in
+#     LOSSES.md as "JS RegExp incompatible: <construct>".
+
+def _js_lower_literals(p):
+    """Lowercase ASCII letters of a regex that are literals or character-
+    class contents, leaving escape sequences and (?P<name> openers
+    untouched. Used after stripping a leading (?i)."""
+    out = []
+    i, n = 0, len(p)
+    while i < n:
+        c = p[i]
+        if c == "\\" and i + 1 < n:
+            out.append(p[i:i + 2])
+            i += 2
+            continue
+        if c == "(" and p.startswith("(?P<", i):
+            e = p.find(">", i + 4)
+            if e != -1:
+                out.append(p[i:e + 1])
+                i = e + 1
+                continue
+        out.append(c.lower() if "A" <= c <= "Z" else c)
+        i += 1
+    return "".join(out)
+
+
+def analyze_js(pattern):
+    """(js_pattern, note) if the DLC (RE2) regexp can run in JavaScript
+    RegExp with identical hostname-matching semantics, else
+    (None, construct) naming the incompatible construct.
+    note is '' for verbatim patterns, else describes the rewrite."""
+    p = pattern
+    notes = []
+    if p.startswith("(?i)"):
+        p = _js_lower_literals(p[len("(?i)"):])
+        notes.append("leading (?i) stripped; pattern literals lowercased, "
+                     "script lowercases the hostname")
+    out = []
+    i, n = 0, len(p)
+    in_class = False
+    while i < n:
+        c = p[i]
+        if c == "\\" and i + 1 < n:
+            d = p[i + 1]
+            if d in "pP":
+                return None, f"unicode property escape \\{d}"
+            if d == "x" and i + 2 < n and p[i + 2] == "{":
+                return None, "hex escape \\x{...}"
+            if d == "A":
+                if in_class:
+                    return None, "anchor escape \\A inside character class"
+                out.append("^")
+                notes.append("\\A rewritten to ^")
+                i += 2
+                continue
+            if d == "z":
+                if in_class:
+                    return None, "anchor escape \\z inside character class"
+                out.append("$")
+                notes.append("\\z rewritten to $")
+                i += 2
+                continue
+            if d.isdigit():
+                return None, (f"escape \\{d} (octal in RE2, "
+                              "backreference in JS)")
+            if d == "C":
+                return None, "escape \\C"
+            out.append(p[i:i + 2])
+            i += 2
+            continue
+        if in_class:
+            if c == "[" and i + 1 < n and p[i + 1] == ":":
+                e = p.find(":]", i + 2)
+                cname = p[i + 2:e] if e != -1 else "..."
+                return None, f"POSIX class [[:{cname}:]]"
+            if c == "]":
+                in_class = False
+            out.append(c)
+            i += 1
+            continue
+        if c == "[":
+            in_class = True
+            out.append(c)
+            i += 1
+            continue
+        if c == "(" and p.startswith("?", i + 1):
+            if p.startswith("(?P<", i):
+                e = p.find(">", i + 4)
+                if e == -1:
+                    return None, "unterminated named group"
+                out.append("(?<" + p[i + 4:e + 1])
+                notes.append("named group (?P<name> rewritten to (?<name>")
+                i = e + 1
+                continue
+            if p.startswith("(?:", i):
+                out.append("(?:")
+                i += 3
+                continue
+            if p.startswith("(?<", i):
+                if i + 3 < n and p[i + 3] in "=!":
+                    return None, "lookbehind group"
+                out.append("(?<")
+                i += 3
+                continue
+            if p.startswith("(?P=", i):
+                return None, "named backreference (?P=...)"
+            return None, "inline flag group (?...)"
+        out.append(c)
+        i += 1
+    js = "".join(out)
+    # \A/\z rewrites can double an adjacent literal anchor (^^, $$);
+    # collapsing them is safe: both forms assert the same position.
+    if js.startswith("^^"):
+        js = js[1:]
+    if js.endswith("$$"):
+        js = js[:-1]
+    return js, "; ".join(notes)
+
+
+SCRIPT_GROUPS = {}     # set name -> [(original pattern, js pattern)]
+SCRIPT_EXCLUDED = {}   # set name -> [(original pattern, construct)]
+SCRIPT_NOTES = {}      # (set name, original pattern) -> rewrite note
+
+# (script name in the profile, PATTERNS group key) for the wiring docs
+SCRIPT_DEFS = [("regexp-geolocation-not-cn", "geolocation-!cn"),
+               ("regexp-geolocation-cn", "geolocation-cn"),
+               ("regexp-lan", "lan"),
+               ("regexp-ai-not-cn", "ai-!cn")]
+SCRIPT_URL = ("https://raw.githubusercontent.com/EthanChewCN/"
+              "personal-routing-rules/main/regexp-rules.js")
+
+
+def prepare_script():
+    """Route every wildcard-blocked pattern to the JS script, or record
+    why JavaScript RegExp cannot express it."""
+    SCRIPT_GROUPS.clear()
+    SCRIPT_EXCLUDED.clear()
+    SCRIPT_NOTES.clear()
+    for name in DISPLAY_ORDER:
+        for pattern, _wreason in SETS_META[name]["losses"]:
+            js, info = analyze_js(pattern)
+            if js is None:
+                SCRIPT_EXCLUDED.setdefault(name, []).append((pattern, info))
+            else:
+                SCRIPT_GROUPS.setdefault(name, []).append((pattern, js))
+                if info:
+                    SCRIPT_NOTES[(name, pattern)] = info
+
+
+def script_wiring():
+    """([Script] definition lines, [(group, SCRIPT rule line)]) for the
+    groups present in this build."""
+    defs, rules = [], []
+    for sname, group in SCRIPT_DEFS:
+        if not SCRIPT_GROUPS.get(group):
+            continue
+        defs.append(f"{sname} = type=rule, script-path={SCRIPT_URL}, "
+                    f"argument={group}, engine=jsc")
+        rules.append((group, f"SCRIPT,{sname},<policy>"))
+    return defs, rules
+
+
+def write_script_js():
+    groups = {}
+    for name in DISPLAY_ORDER:
+        pats = [js for _orig, js in SCRIPT_GROUPS.get(name, [])]
+        if pats:
+            groups[name] = pats
+    counts = ", ".join(f"{g}: {len(ps)}" for g, ps in groups.items())
+    defs, _rules = script_wiring()
+    hdr = ["// regexp-rules.js — GENERATED by build.py; do not edit by hand.",
+           "//",
+           "// Surge rule script: tests $request.hostname against the DLC",
+           "// `regexp:` entries that Surge rule types cannot express, so a",
+           "// SCRIPT rule using this script matches them with full fidelity.",
+           "// Patterns: v2fly/domain-list-community (MIT License).",
+           f"// Built: {BUILD_DATE}. Groups: {counts}.",
+           "//",
+           "// Required wiring in the Surge profile (see README.md):",
+           "//",
+           "// [Script]"]
+    hdr += ["// " + d for d in defs]
+    hdr += ["//",
+            "// [Rule]: one SCRIPT line per group, placed directly above",
+            "// the RULE-SET line of the same set, with that set's policy:",
+            "// SCRIPT,<script name>,<policy>",
+            "//",
+            "// If the script is missing or scripting is disabled, Surge",
+            "// treats the SCRIPT rule as not matched and later rules apply.",
+            ""]
+    body = ["var PATTERNS = " + json.dumps(groups, indent=2) + ";",
+            "",
+            "var group = (typeof $argument !== \"undefined\" && $argument)",
+            "  ? String($argument) : \"\";",
+            "var host = (typeof $request !== \"undefined\" && $request && $request.hostname)",
+            "  ? String($request.hostname).toLowerCase() : \"\";",
+            "var matched = false;",
+            "var list = PATTERNS[group];",
+            "if (host && list) {",
+            "  for (var i = 0; i < list.length; i++) {",
+            "    if (new RegExp(list[i]).test(host)) { matched = true; break; }",
+            "  }",
+            "}",
+            "$done({ matched: matched });",
+            ""]
+    with open(os.path.join(DIST, "regexp-rules.js"), "w", encoding="utf-8") as f:
+        f.write("\n".join(hdr + body))
+
 
 def parse_sukka_line(raw):
     raw = raw.strip()
@@ -822,8 +1050,9 @@ def write_outputs():
         counts = Counter(ln.type for ln in lines)
         cnt = ", ".join(f"{t}: {counts[t]}" for t in
                         sorted(counts, key=lambda t: GROUP_ORDER.get(t, 9)))
-        losses = SETS_META[name]["losses"]
         converted = SETS_META[name].get("converted", [])
+        script = SCRIPT_GROUPS.get(name, [])
+        excluded = SCRIPT_EXCLUDED.get(name, [])
         hdr = [f"# {name} — Surge RULE-SET (personal-routing-rules)",
                f"# Sources: {SETS_META[name]['sources']}",
                f"# Built: {BUILD_DATE}",
@@ -831,9 +1060,12 @@ def write_outputs():
         if converted:
             hdr.append(f"# Regexp entries converted to DOMAIN-WILDCARD: "
                        f"{len(converted)} — see LOSSES.md")
-        if losses:
-            hdr.append(f"# Regexp entries dropped (not representable in Surge): "
-                       f"{len(losses)} — see LOSSES.md")
+        if script:
+            hdr.append(f"# Regexp entries implemented as SCRIPT rules: "
+                       f"{len(script)} — see regexp-rules.js and README.md")
+        if excluded:
+            hdr.append(f"# Regexp entries dropped (JS RegExp incompatible): "
+                       f"{len(excluded)} — see LOSSES.md")
         hdr.append("# Note: this file sets no per-rule flags; add flags such as "
                    "the resolution flag on the RULE-SET reference line if wanted.")
         with open(os.path.join(DIST, FILENAMES[name]), "w", encoding="utf-8") as f:
@@ -841,16 +1073,24 @@ def write_outputs():
             for ln in lines:
                 f.write(ln.raw + "\n")
 
+    write_script_js()
+
     # LOSSES.md
     with open(os.path.join(DIST, "LOSSES.md"), "w", encoding="utf-8") as f:
-        f.write("# Regexp entries: converted and dropped\n\n")
+        f.write("# Regexp entries: converted, script-implemented and dropped\n\n")
         f.write("DLC `regexp:` entries target hostnames; Surge has no "
                 "host-regexp rule type (URL-REGEX matches full URLs and is "
-                "not equivalent). An entry is converted to DOMAIN-WILDCARD "
-                "only when the glob is provably equivalent to the regexp "
-                "(strict grammar + sample-based proof in `build.py`); the "
-                "rest are dropped and listed with the construct that blocks "
-                "conversion.\n")
+                "not equivalent). Each entry takes the first route that "
+                "preserves its meaning exactly:\n\n"
+                "1. **DOMAIN-WILDCARD**, when the glob is provably equivalent "
+                "to the regexp (strict grammar + sample-based proof in "
+                "`build.py`);\n"
+                "2. **a Surge rule script** (`regexp-rules.js`), which runs "
+                "the original pattern in JavaScript RegExp against the "
+                "hostname — see README.md for the profile wiring;\n"
+                "3. **dropped**, when a construct is not even expressible "
+                "in JavaScript RegExp; those stay listed below with the "
+                "blocking construct.\n")
         all_conv = [(name, p, g) for name in DISPLAY_ORDER
                     for p, g in SETS_META[name].get("converted", [])]
         f.write(f"\n## Converted to DOMAIN-WILDCARD ({len(all_conv)})\n\n")
@@ -860,15 +1100,33 @@ def write_outputs():
                         f"(set: {name})\n")
         else:
             f.write("(none)\n")
-        total_loss = sum(len(SETS_META[n]["losses"]) for n in DISPLAY_ORDER)
-        f.write(f"\n## Still dropped ({total_loss})\n")
+        n_script = sum(len(v) for v in SCRIPT_GROUPS.values())
+        f.write(f"\n## Implemented as SCRIPT rules (in regexp-rules.js) "
+                f"({n_script})\n")
         for name in DISPLAY_ORDER:
-            losses = SETS_META[name]["losses"]
-            if not losses:
+            grp = SCRIPT_GROUPS.get(name, [])
+            if not grp:
                 continue
-            f.write(f"\n### {name} ({len(losses)})\n\n")
-            for p, reason in sorted(losses):
-                f.write(f"- `regexp:{p}` — blocked: {reason}\n")
+            f.write(f"\n### {name} ({len(grp)})\n\n")
+            for orig, js in sorted(grp):
+                note = SCRIPT_NOTES.get((name, orig))
+                if note:
+                    f.write(f"- `regexp:{orig}` → JS `{js}` "
+                            f"(rewritten: {note})\n")
+                else:
+                    f.write(f"- `regexp:{orig}`\n")
+        total_loss = sum(len(v) for v in SCRIPT_EXCLUDED.values())
+        f.write(f"\n## Still dropped ({total_loss})\n")
+        if not total_loss:
+            f.write("\n(none — every remaining entry is implemented.)\n")
+        for name in DISPLAY_ORDER:
+            exc = SCRIPT_EXCLUDED.get(name, [])
+            if not exc:
+                continue
+            f.write(f"\n### {name} ({len(exc)})\n\n")
+            for p, construct in sorted(exc):
+                f.write(f"- `regexp:{p}` — JS RegExp incompatible: "
+                        f"{construct}\n")
 
 
 def write_relations():
@@ -980,13 +1238,55 @@ RULE-SET,...,geolocation-!cn.list,<policy>
 RULE-SET,...,geolocation-cn.list,<policy>
 ```
 
+## Regexp patterns via a rule script (regexp-rules.js)
+
+Some DLC categories carry `regexp:` entries. Surge has no host-regexp
+rule type, and almost none of these patterns are provably equivalent to
+a DOMAIN-WILDCARD glob, so the pipeline ships them in
+[regexp-rules.js](regexp-rules.js) instead: a Surge rule script that
+tests `$request.hostname` against the original patterns in JavaScript
+RegExp (the patterns are grouped by the set they belong to; the group is
+selected with the script's `argument`). This is a companion to the sets,
+not a 17th set — it only takes effect with the wiring below.
+
+Add these definitions to the `[Script]` section of your profile:
+
+```
+[Script]
+{script_defs}
+```
+
+Then add one SCRIPT rule per group to `[Rule]`, placed **directly above
+the RULE-SET line of the corresponding set, with the same policy** as
+that set:
+
+```
+{script_rules}
+```
+
+Notes:
+
+- The script is synchronous and tiny (a linear scan of `new RegExp`
+  tests over one hostname), and Surge caches its result per request
+  evaluation.
+- Case handling: the script lowercases the hostname before testing,
+  matching how domain names are compared. (Patterns that carried a
+  leading `(?i)` in DLC had it stripped and their literals lowercased at
+  build time — same net effect, recorded in LOSSES.md.)
+- Failure mode: if the script is missing or scripting is disabled,
+  Surge treats each SCRIPT rule as **not matched** and evaluation
+  continues with the later rules. Nothing breaks; the regexp coverage
+  for that set is simply absent until the script is back.
+
 ## Known losses
 
-Most DLC `regexp:` entries cannot be represented in Surge (URL-REGEX
-matches URLs, not domains, and is not interchangeable). The few that are
-provably equivalent to a DOMAIN-WILDCARD glob are converted; the rest are
-dropped during conversion and listed, each with the construct that blocks
-conversion, in [LOSSES.md](LOSSES.md).
+DLC `regexp:` entries have no Surge rule-type equivalent (URL-REGEX
+matches URLs, not domains). They are handled three ways, in order of
+preference: the few provably equivalent to a DOMAIN-WILDCARD glob are
+converted inline in their set; the rest run in JavaScript via
+`regexp-rules.js` (previous section); any whose constructs JavaScript
+RegExp cannot express at all stay dropped. [LOSSES.md](LOSSES.md) lists
+every entry and which route it took.
 
 ## Licenses & attribution
 
@@ -997,8 +1297,16 @@ conversion, in [LOSSES.md](LOSSES.md).
 
 
 def write_readme():
+    defs, rules = script_wiring()
+    defs_text = "\n".join(defs) if defs else "(no script groups in this build)"
+    rules_text = "\n".join(
+        f"{line}   # directly above the {group}.list RULE-SET line"
+        for group, line in rules) or "(none)"
+    text = (README_TEMPLATE.replace("{date}", BUILD_DATE)
+            .replace("{script_defs}", defs_text)
+            .replace("{script_rules}", rules_text))
     with open(os.path.join(DIST, "README.md"), "w", encoding="utf-8") as f:
-        f.write(README_TEMPLATE.replace("{date}", BUILD_DATE))
+        f.write(text)
 
 # ---------------------------------------------------------------- verify
 
@@ -1050,6 +1358,38 @@ def verify():
                          for ln in FINAL[name]):
                 problems.append(f"{name}: converted wildcard missing from "
                                 f"output: {glob}")
+    # SCRIPT-scheme accounting: every wildcard-blocked pattern must be
+    # routed to the JS script or recorded as JS-incompatible, and the
+    # generated regexp-rules.js must embed exactly the script patterns.
+    embedded = None
+    js_path = os.path.join(DIST, "regexp-rules.js")
+    if os.path.exists(js_path):
+        with open(js_path, encoding="utf-8") as f:
+            text = f.read()
+        marker = "var PATTERNS = "
+        pos = text.find(marker)
+        if pos != -1:
+            try:
+                embedded, _end = json.JSONDecoder().raw_decode(
+                    text[pos + len(marker):])
+            except ValueError:
+                embedded = None
+    if embedded is None:
+        problems.append("regexp-rules.js missing or PATTERNS not parseable")
+    else:
+        for name in DISPLAY_ORDER:
+            want = [js for _o, js in SCRIPT_GROUPS.get(name, [])]
+            if embedded.get(name, []) != want:
+                problems.append(f"{name}: regexp-rules.js group mismatch")
+            n_loss = len(SETS_META[name]["losses"])
+            n_acc = len(want) + len(SCRIPT_EXCLUDED.get(name, []))
+            if n_loss != n_acc:
+                problems.append(f"{name}: regexp accounting off: "
+                                f"{n_loss} losses vs {n_acc} script+excluded")
+        extra = set(embedded) - {n for n in DISPLAY_ORDER
+                                 if SCRIPT_GROUPS.get(n)}
+        if extra:
+            problems.append(f"regexp-rules.js has unexpected groups: {extra}")
     # Required disjointness, decomposed. The construction guarantees one
     # direction: no entry of a subtracted set (apple, microsoft, the two
     # geolocation aggregates) is identical to, or covered by a DOMAIN-SUFFIX
@@ -1102,6 +1442,7 @@ def main():
     print(f"geoip categories: {len(geoip)}; CN cidrs: {len(geoip.get('CN', []))}, "
           f"PRIVATE cidrs: {len(geoip.get('PRIVATE', []))}")
     build_sets(geoip)
+    prepare_script()
     write_outputs()
     rows = write_relations()
     write_readme()
@@ -1118,7 +1459,19 @@ def main():
             n_conv += 1
             print(f"{name}: regexp:{p} -> DOMAIN-WILDCARD,{g}")
     n_loss = sum(len(SETS_META[n]["losses"]) for n in DISPLAY_ORDER)
-    print(f"converted: {n_conv}; still dropped: {n_loss}")
+    print(f"converted: {n_conv}; not wildcard-convertible: {n_loss}")
+    print("\n== regexp -> SCRIPT rules (regexp-rules.js) ==")
+    for name in DISPLAY_ORDER:
+        grp = SCRIPT_GROUPS.get(name, [])
+        exc = SCRIPT_EXCLUDED.get(name, [])
+        if grp or exc:
+            print(f"{name}: {len(grp)} in script, "
+                  f"{len(exc)} JS-incompatible")
+    for (name, orig), note in sorted(SCRIPT_NOTES.items()):
+        print(f"rewrite ({name}): {orig} — {note}")
+    n_script = sum(len(v) for v in SCRIPT_GROUPS.values())
+    n_excl = sum(len(v) for v in SCRIPT_EXCLUDED.values())
+    print(f"script total: {n_script}; still dropped: {n_excl}")
     print("\n== removed by subtraction ==")
     for k, v in REPORT["removed"].items():
         print(f"{k}: {v}")
