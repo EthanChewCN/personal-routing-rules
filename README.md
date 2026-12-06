@@ -17,7 +17,7 @@ Built 2026-12-06 by `build.py`; regenerated from upstream on each build.
 | 3 | crypto.list | Cryptocurrency exchange domains | DLC `category-cryptocurrency` |
 | 4 | tiktok.list | TikTok domains | DLC `tiktok` |
 | 5 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
-| 6 | ai-!cn.list | Non-CN AI services | DLC `category-ai-!cn` |
+| 6 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358 |
 | 7 | apple-cn.list | Apple services specific to mainland China | DLC `apple` @cn subset |
 | 8 | apple-cdn.list | Apple CDN domains | Sukka `apple_cdn` |
 | 9 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn |
@@ -26,8 +26,18 @@ Built 2026-12-06 by `build.py`; regenerated from upstream on each build.
 | 12 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
 | 13 | download.list | Download services | Sukka `download` (domainset + non_ip) |
 | 14 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
-| 15 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-13 | DLC `geolocation-!cn` minus 1-13 |
+| 15 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-13, plus official service IP ranges | DLC `geolocation-!cn` minus 1-13; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
 | 16 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-13 + geoip `CN` |
+
+Two sets carry IP tails built from officially published ranges, each
+with geoip `CN` / `PRIVATE` and the ranges of every IP-carrying set
+above it removed by exact CIDR difference, so an IP is never claimed
+by two sets: `ai-!cn` appends OpenAI's ChatGPT Voice list and the
+announced prefixes of Anthropic's AS399358, and
+`geolocation-!cn` appends the service ranges of Telegram, Amazon
+CloudFront, Google, Fastly, Cloudflare and Meta (AS32934 announced
+prefixes — Meta publishes no list of its own; its docs point to the
+ASN, and the prefixes are taken from a public BGP source).
 
 ## How the sets relate (containment & overlap)
 
@@ -42,6 +52,10 @@ rules behind it:
   construction Sukka uses for his Apple lists.
 - No entry of `geolocation-!cn` / `geolocation-cn` is identical to, or
   covered by, any domain entry of sets 1-13: those were all subtracted.
+- The IP tails of `ai-!cn` and `geolocation-!cn` overlap neither each
+  other nor `lan`, `streaming` or the geoip `CN` tail inside
+  `geolocation-cn`: the earlier sets' ranges were subtracted with true
+  CIDR difference, splitting blocks where they partially overlapped.
 
 **Overlaps that remain, and why order still matters:**
 
@@ -143,3 +157,6 @@ every entry and which route it took.
 - Domain data: [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community) — MIT License.
 - IP data: [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) `geoip.dat` — CC BY-SA 4.0.
 - Sukka lists: [SukkaW/Surge](https://github.com/SukkaW/Surge) via ruleset.skk.moe — AGPL-3.0.
+- ChatGPT Voice IP list in `ai-!cn`: OpenAI — https://openai.com/chatgpt-voice.json.
+- Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
+- Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).

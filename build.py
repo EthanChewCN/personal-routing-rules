@@ -16,6 +16,7 @@ SRC = os.path.join(BASE, "src")
 DLC_DATA = os.path.join(SRC, "dlc", "data")
 GEOIP_DAT = os.path.join(SRC, "geoip.dat")
 SUKKA = os.path.join(SRC, "sukka")
+SERVICE_IPS = os.path.join(SRC, "service-ips")
 DIST = os.path.join(BASE, "dist")
 BUILD_DATE = datetime.date.today().isoformat()
 
@@ -230,6 +231,224 @@ def cidr_lines(cidrs):
     for net in sorted(set(v6), key=lambda n: (int(n.network_address), n.prefixlen)):
         lines.append(Line("IP-CIDR6", str(net)))
     return lines
+
+# ---------------------------------------------------------------- service IPs
+#
+# geolocation-!cn gets an IP tail built from officially published service
+# ranges. Inputs live in src/service-ips/ (fetched by the workflow, or by
+# hand for a local run); a missing input aborts the build loudly rather
+# than silently shipping a partial tail.
+
+def _nets_from_strings(strs):
+    nets = []
+    for s in strs:
+        if s and s.strip():
+            nets.append(ipaddress.ip_network(s.strip(), strict=False))
+    return nets
+
+
+def _collapse(nets):
+    out = []
+    for ver in (4, 6):
+        out.extend(ipaddress.collapse_addresses(
+            [n for n in nets if n.version == ver]))
+    return out
+
+
+def load_service_ips():
+    """{label: [network]} parsed from src/service-ips/."""
+    if not os.path.isdir(SERVICE_IPS):
+        sys.exit(f"error: {SERVICE_IPS} missing — fetch the official "
+                 "service IP ranges first (see README.md)")
+
+    def need(fn):
+        p = os.path.join(SERVICE_IPS, fn)
+        if not os.path.isfile(p):
+            sys.exit(f"error: {p} missing — fetch the official service "
+                     "IP ranges first (see README.md)")
+        return p
+
+    def text_lines(fn):
+        with open(need(fn), encoding="utf-8") as f:
+            return [ln.strip() for ln in f
+                    if ln.strip() and not ln.strip().startswith("#")]
+
+    def js(fn):
+        with open(need(fn), encoding="utf-8") as f:
+            return json.load(f)
+
+    srcs = {}
+    srcs["Telegram (core.telegram.org/resources/cidr.txt)"] = \
+        _nets_from_strings(text_lines("telegram.txt"))
+    aws = js("aws-ip-ranges.json")
+    srcs["Amazon CloudFront (ip-ranges.amazonaws.com, service=CLOUDFRONT)"] = \
+        _nets_from_strings(
+            [p["ip_prefix"] for p in aws.get("prefixes", [])
+             if p.get("service") == "CLOUDFRONT"]
+            + [p["ipv6_prefix"] for p in aws.get("ipv6_prefixes", [])
+               if p.get("service") == "CLOUDFRONT"])
+    goog = js("goog.json")
+    srcs["Google (gstatic.com/ipranges/goog.json)"] = _nets_from_strings(
+        [p.get("ipv4Prefix") or p.get("ipv6Prefix")
+         for p in goog.get("prefixes", [])])
+    fastly = js("fastly.json")
+    srcs["Fastly (api.fastly.com/public-ip-list)"] = _nets_from_strings(
+        fastly.get("addresses", []) + fastly.get("ipv6_addresses", []))
+    srcs["Cloudflare (cloudflare.com/ips-v4 + ips-v6)"] = \
+        _nets_from_strings(text_lines("cloudflare-v4.txt")
+                           + text_lines("cloudflare-v6.txt"))
+    # Meta publishes no single list; its official docs point to AS32934,
+    # so the tail uses that ASN's announced prefixes from a public BGP
+    # source (a cached bgpview response if present, else RIPEstat).
+    bgp = os.path.join(SERVICE_IPS, "meta-bgpview.json")
+    ripe = os.path.join(SERVICE_IPS, "meta-ripestat.json")
+    if os.path.isfile(bgp):
+        d = js("meta-bgpview.json")["data"]
+        meta = _nets_from_strings(
+            [p["prefix"] for p in d.get("ipv4_prefixes", [])]
+            + [p["prefix"] for p in d.get("ipv6_prefixes", [])])
+    elif os.path.isfile(ripe):
+        d = js("meta-ripestat.json")["data"]
+        meta = _nets_from_strings(
+            [p["prefix"] for p in d.get("prefixes", [])])
+    else:
+        sys.exit("error: no AS32934 prefix file in "
+                 f"{SERVICE_IPS} (meta-bgpview.json / meta-ripestat.json)")
+    srcs["AS32934 announced prefixes (Meta per its official docs)"] = meta
+    return srcs
+
+
+def _covers(outer, inner):
+    return (int(outer.network_address) <= int(inner.network_address)
+            and int(inner.broadcast_address) <= int(outer.broadcast_address))
+
+
+def nets_difference(nets, subs):
+    """True CIDR difference nets − subs. Overlapping CIDRs always nest,
+    so each pair is disjoint, fully covered, or split via
+    address_exclude — partial overlaps are split, never skipped."""
+    out = list(nets)
+    for s in subs:
+        nxt = []
+        for n in out:
+            if n.version != s.version or not n.overlaps(s):
+                nxt.append(n)
+            elif _covers(s, n):
+                pass                      # fully subtracted
+            else:                         # s strictly inside n: split
+                nxt.extend(n.address_exclude(s))
+        out = nxt
+    return out
+
+
+def _first_overlap(a_nets, b_nets):
+    """First (a, b) pair of CIDRs that overlap, or None. Interval sweep
+    per address family, so it stays fast against the 5k+ geoip CN set."""
+    for ver in (4, 6):
+        ev = []
+        for tag, nets in ((0, a_nets), (1, b_nets)):
+            for n in nets:
+                if n.version == ver:
+                    ev.append((int(n.network_address),
+                               int(n.broadcast_address), tag, str(n)))
+        ev.sort()
+        hi, hi_tag, hi_net = -1, None, None
+        for lo, hi_e, tag, s in ev:
+            if lo <= hi and tag != hi_tag:
+                return (hi_net, s)
+            if hi_e > hi:
+                hi, hi_tag, hi_net = hi_e, tag, s
+    return None
+
+
+def geoip_networks(geoip, code):
+    nets = []
+    for ipb, prefix in geoip.get(code, []):
+        cls = ipaddress.IPv4Network if len(ipb) == 4 else ipaddress.IPv6Network
+        nets.append(cls((int.from_bytes(ipb, "big"), prefix), strict=False))
+    return nets
+
+
+def build_service_tail(geoip):
+    """Official service ranges as the IP tail of geolocation-!cn:
+    union of the sources, minus geoip CN and PRIVATE, minus every IP
+    range already carried by the sets above it (lan, streaming and the
+    ai-!cn tail). Returns (lines, {label: (raw, after CN/PRIVATE,
+    after above-sets)}). Requires FINAL['lan'], FINAL['streaming'] and
+    FINAL['ai-!cn'] to be registered."""
+    srcs = load_service_ips()
+    cn_priv = geoip_networks(geoip, "CN") + geoip_networks(geoip, "PRIVATE")
+    above = [ipaddress.ip_network(ln.value)
+             for name in ("lan", "streaming", "ai-!cn") for ln in FINAL[name]
+             if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    stages, tail = {}, []
+    for label, nets in srcs.items():
+        raw = _collapse(nets)
+        step1 = _collapse(nets_difference(raw, cn_priv))
+        step2 = _collapse(nets_difference(step1, above))
+        stages[label] = (len(raw), len(step1), len(step2))
+        tail.extend(step2)
+    lines = []
+    for net in _collapse(tail):
+        lines.append(Line("IP-CIDR" if net.version == 4 else "IP-CIDR6",
+                          str(net)))
+    return lines, stages
+
+
+def load_openai_voice():
+    """OpenAI's official ChatGPT Voice IP list
+    (openai.com/chatgpt-voice.json, cached in src/service-ips/)."""
+    p = os.path.join(SERVICE_IPS, "openai-voice.json")
+    if not os.path.isfile(p):
+        sys.exit(f"error: {p} missing — fetch the official ChatGPT "
+                 "Voice IP list first (see README.md)")
+    with open(p, encoding="utf-8") as f:
+        d = json.load(f)
+    return _nets_from_strings(
+        [e.get("ipv4Prefix") or e.get("ipv6Prefix")
+         for e in d.get("prefixes", [])])
+
+
+def load_asn_prefixes(fn, label):
+    """Announced prefixes of an ASN from a cached RIPEstat
+    announced-prefixes response in src/service-ips/."""
+    p = os.path.join(SERVICE_IPS, fn)
+    if not os.path.isfile(p):
+        sys.exit(f"error: {p} missing — fetch the {label} announced "
+                 "prefixes first (see README.md)")
+    with open(p, encoding="utf-8") as f:
+        d = json.load(f)
+    return _nets_from_strings(
+        [e["prefix"] for e in d.get("data", {}).get("prefixes", [])])
+
+
+def build_ai_tail(geoip):
+    """IP tail of ai-!cn, two halves under the same discipline (minus
+    geoip CN and PRIVATE, minus lan's IP ranges — the only IP-carrying
+    set above ai-!cn): OpenAI's ChatGPT Voice list, and the announced
+    prefixes of AS399358, which belongs to Anthropic (Claude) — the
+    ASN Sukka's ip/ai.conf cites; Anthropic publishes no IP list.
+    Returns (lines, {label: (raw, after CN/PRIVATE, after lan)}).
+    Requires FINAL['lan'] to be registered."""
+    cn_priv = geoip_networks(geoip, "CN") + geoip_networks(geoip, "PRIVATE")
+    above = [ipaddress.ip_network(ln.value) for ln in FINAL["lan"]
+             if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    halves = {
+        "OpenAI ChatGPT Voice (openai.com/chatgpt-voice.json)":
+            load_openai_voice(),
+        "Anthropic (Claude), AS399358 announced prefixes":
+            load_asn_prefixes("anthropic-as399358.json", "AS399358"),
+    }
+    stages, tail = {}, []
+    for label, nets in halves.items():
+        raw = _collapse(nets)
+        step1 = _collapse(nets_difference(raw, cn_priv))
+        step2 = _collapse(nets_difference(step1, above))
+        stages[label] = (len(raw), len(step1), len(step2))
+        tail.extend(step2)
+    lines = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
+             for n in _collapse(tail)]
+    return lines, stages
 
 # ---------------------------------------------------------------- lines
 
@@ -688,19 +907,26 @@ def write_script_js():
             "//",
             "// If the script is missing or scripting is disabled, Surge",
             "// treats the SCRIPT rule as not matched and later rules apply.",
+            "// The matching logic is wrapped in try/catch: any exception",
+            "// (e.g. a pattern JavaScriptCore rejects) falls back to",
+            "// matched:false, and $done is called exactly once per run.",
             ""]
     body = ["var PATTERNS = " + json.dumps(groups, indent=2) + ";",
             "",
-            "var group = (typeof $argument !== \"undefined\" && $argument)",
-            "  ? String($argument) : \"\";",
-            "var host = (typeof $request !== \"undefined\" && $request && $request.hostname)",
-            "  ? String($request.hostname).toLowerCase() : \"\";",
             "var matched = false;",
-            "var list = PATTERNS[group];",
-            "if (host && list) {",
-            "  for (var i = 0; i < list.length; i++) {",
-            "    if (new RegExp(list[i]).test(host)) { matched = true; break; }",
+            "try {",
+            "  var group = (typeof $argument !== \"undefined\" && $argument)",
+            "    ? String($argument) : \"\";",
+            "  var host = (typeof $request !== \"undefined\" && $request && $request.hostname)",
+            "    ? String($request.hostname).toLowerCase() : \"\";",
+            "  var list = PATTERNS[group];",
+            "  if (host && list) {",
+            "    for (var i = 0; i < list.length; i++) {",
+            "      if (new RegExp(list[i]).test(host)) { matched = true; break; }",
+            "    }",
             "  }",
+            "} catch (e) {",
+            "  matched = false;",
             "}",
             "$done({ matched: matched });",
             ""]
@@ -893,7 +1119,7 @@ def classify(a_hit, a_total, b_hit, b_total):
 SETS_META = {}   # name -> dict(sources, losses=[(pattern, reason)],
                  #              converted=[(pattern, glob)])
 FINAL = {}       # name -> [Line] final output lines (before header)
-REPORT = {"removed": {}, "notes": []}
+REPORT = {"removed": {}, "notes": [], "service_ips": {}, "ai_ips": {}}
 
 
 def reg(name, lines, sources, losses=(), converted=()):
@@ -903,6 +1129,16 @@ def reg(name, lines, sources, losses=(), converted=()):
 
 
 def build_sets(geoip):
+    # 16: lan = DLC private + geoip PRIVATE. Built first (registration
+    # order in FINAL is irrelevant to the output) because the IP tails
+    # of ai-!cn and geolocation-!cn subtract lan's IP ranges.
+    lines16, losses16, conv16 = convert_entries(expand("private"))
+    lines16 = lines16 + cidr_lines(geoip.get("PRIVATE", []))
+    reg("lan", cleanup(lines16),
+        "v2fly/domain-list-community data/private (MIT); "
+        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0)",
+        losses16, conv16)
+
     # 1-3: simple DLC categories
     for name, cat in (("douyin", "douyin"),
                       ("crypto", "category-cryptocurrency"),
@@ -916,10 +1152,16 @@ def build_sets(geoip):
                        + load_sukka("non_ip_cdn.conf")),
         "Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0)")
 
-    # 5: AI !cn
+    # 5: AI !cn domains + OpenAI ChatGPT Voice IP tail
     lines, losses, conv = convert_entries(expand("category-ai-!cn"))
+    ai_tail, ai_stages = build_ai_tail(geoip)
+    REPORT["ai_ips"] = ai_stages
+    lines = lines + ai_tail
     reg("ai-!cn", cleanup(lines),
-        "v2fly/domain-list-community data/category-ai-!cn (MIT)", losses, conv)
+        "v2fly/domain-list-community data/category-ai-!cn (MIT); "
+        "IP tail: OpenAI ChatGPT Voice list (openai.com/chatgpt-voice.json) "
+        "and Anthropic (Claude), AS399358 announced prefixes, "
+        "minus geoip CN/PRIVATE and the lan IP ranges", losses, conv)
 
     # 6: Sukka apple_cdn
     reg("apple-cdn", cleanup(load_sukka_domainset("domainset_apple_cdn.conf")),
@@ -1007,12 +1249,20 @@ def build_sets(geoip):
     union13 = [ln for n in order13 for ln in FINAL[n]
                if ln.type.startswith("DOMAIN") or ln.type == "URL-REGEX"]
 
-    # 14: geolocation-!cn minus union of 1-13
+    # 14: geolocation-!cn minus union of 1-13, plus an IP tail of
+    # officially published service ranges (themselves minus geoip
+    # CN/PRIVATE and minus the lan/streaming/ai-!cn IP ranges).
     lines14, losses14, conv14 = convert_entries(expand("geolocation-!cn"))
     lines14, rm = subtract(lines14, union13)
     REPORT["removed"]["geolocation-!cn (minus sets 1-13)"] = rm
+    tail14, stages14 = build_service_tail(geoip)
+    REPORT["service_ips"] = stages14
+    lines14 = lines14 + tail14
     reg("geolocation-!cn", cleanup(lines14),
-        "v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-13",
+        "v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-13; "
+        "IP tail: official service ranges (" +
+        "; ".join(sorted(stages14)) +
+        "), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges",
         losses14, conv14)
 
     # 15: geolocation-cn minus union of 1-13, plus geoip CN tail
@@ -1024,14 +1274,6 @@ def build_sets(geoip):
         "v2fly/domain-list-community data/geolocation-cn (MIT), minus sets 1-13; "
         "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)",
         losses15, conv15)
-
-    # 16: lan = DLC private + geoip PRIVATE
-    lines16, losses16, conv16 = convert_entries(expand("private"))
-    lines16 = lines16 + cidr_lines(geoip.get("PRIVATE", []))
-    reg("lan", cleanup(lines16),
-        "v2fly/domain-list-community data/private (MIT); "
-        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0)",
-        losses16, conv16)
 
 # ---------------------------------------------------------------- output
 
@@ -1173,7 +1415,7 @@ Built {date} by `build.py`; regenerated from upstream on each build.
 | 3 | crypto.list | Cryptocurrency exchange domains | DLC `category-cryptocurrency` |
 | 4 | tiktok.list | TikTok domains | DLC `tiktok` |
 | 5 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
-| 6 | ai-!cn.list | Non-CN AI services | DLC `category-ai-!cn` |
+| 6 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358 |
 | 7 | apple-cn.list | Apple services specific to mainland China | DLC `apple` @cn subset |
 | 8 | apple-cdn.list | Apple CDN domains | Sukka `apple_cdn` |
 | 9 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn |
@@ -1182,8 +1424,18 @@ Built {date} by `build.py`; regenerated from upstream on each build.
 | 12 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
 | 13 | download.list | Download services | Sukka `download` (domainset + non_ip) |
 | 14 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
-| 15 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-13 | DLC `geolocation-!cn` minus 1-13 |
+| 15 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-13, plus official service IP ranges | DLC `geolocation-!cn` minus 1-13; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
 | 16 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-13 + geoip `CN` |
+
+Two sets carry IP tails built from officially published ranges, each
+with geoip `CN` / `PRIVATE` and the ranges of every IP-carrying set
+above it removed by exact CIDR difference, so an IP is never claimed
+by two sets: `ai-!cn` appends OpenAI's ChatGPT Voice list and the
+announced prefixes of Anthropic's AS399358, and
+`geolocation-!cn` appends the service ranges of Telegram, Amazon
+CloudFront, Google, Fastly, Cloudflare and Meta (AS32934 announced
+prefixes — Meta publishes no list of its own; its docs point to the
+ASN, and the prefixes are taken from a public BGP source).
 
 ## How the sets relate (containment & overlap)
 
@@ -1198,6 +1450,10 @@ rules behind it:
   construction Sukka uses for his Apple lists.
 - No entry of `geolocation-!cn` / `geolocation-cn` is identical to, or
   covered by, any domain entry of sets 1-13: those were all subtracted.
+- The IP tails of `ai-!cn` and `geolocation-!cn` overlap neither each
+  other nor `lan`, `streaming` or the geoip `CN` tail inside
+  `geolocation-cn`: the earlier sets' ranges were subtracted with true
+  CIDR difference, splitting blocks where they partially overlapped.
 
 **Overlaps that remain, and why order still matters:**
 
@@ -1293,6 +1549,9 @@ every entry and which route it took.
 - Domain data: [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community) — MIT License.
 - IP data: [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) `geoip.dat` — CC BY-SA 4.0.
 - Sukka lists: [SukkaW/Surge](https://github.com/SukkaW/Surge) via ruleset.skk.moe — AGPL-3.0.
+- ChatGPT Voice IP list in `ai-!cn`: OpenAI — https://openai.com/chatgpt-voice.json.
+- Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
+- Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).
 """
 
 
@@ -1415,6 +1674,20 @@ def verify():
     for label, fwd, rev in checks:
         if fwd["exact"] or fwd["covered-by-suffix"] or fwd["ip-overlap"]:
             problems.append(f"disjointness violated ({label}): {fwd}")
+    # IP tails: zero CIDR overlap with every set whose ranges were
+    # subtracted from them (guaranteed by construction; asserted here).
+    def _ip_nets(name):
+        return [ipaddress.ip_network(ln.value) for ln in FINAL[name]
+                if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    for tail_set, others in (
+            ("ai-!cn", ("lan", "geolocation-cn")),
+            ("geolocation-!cn", ("lan", "streaming", "ai-!cn",
+                                 "geolocation-cn"))):
+        for other in others:
+            hit = _first_overlap(_ip_nets(tail_set), _ip_nets(other))
+            if hit:
+                problems.append(f"IP tail of {tail_set} overlaps {other}: "
+                                f"{hit[0]} x {hit[1]}")
     return problems, checks
 
 
@@ -1475,6 +1748,32 @@ def main():
     print("\n== removed by subtraction ==")
     for k, v in REPORT["removed"].items():
         print(f"{k}: {v}")
+    print("\n== service IP tail (geolocation-!cn) ==")
+    tot = [0, 0, 0]
+    for label, (a, b, c) in REPORT["service_ips"].items():
+        print(f"{label}: raw {a} -> minus CN/PRIVATE {b} "
+              f"-> minus above-sets {c}")
+        tot[0] += a; tot[1] += b; tot[2] += c
+    n4 = sum(1 for ln in FINAL["geolocation-!cn"] if ln.type == "IP-CIDR")
+    n6 = sum(1 for ln in FINAL["geolocation-!cn"] if ln.type == "IP-CIDR6")
+    print(f"per-source stage sums: raw {tot[0]}, after CN/PRIVATE {tot[1]}, "
+          f"after above-sets {tot[2]}; merged tail in set: "
+          f"{n4} IP-CIDR + {n6} IP-CIDR6")
+    print("\n== AI IP tail (ai-!cn) ==")
+    for label, (a, b, c) in REPORT["ai_ips"].items():
+        print(f"{label}: raw {a} -> minus CN/PRIVATE {b} -> minus lan {c}")
+    m4 = sum(1 for ln in FINAL["ai-!cn"] if ln.type == "IP-CIDR")
+    m6 = sum(1 for ln in FINAL["ai-!cn"] if ln.type == "IP-CIDR6")
+    print(f"merged tail in set: {m4} IP-CIDR + {m6} IP-CIDR6")
+    for tset, others in (("ai-!cn", ("lan", "geolocation-cn")),
+                         ("geolocation-!cn", ("lan", "streaming", "ai-!cn",
+                                              "geolocation-cn"))):
+        ip_lines = [ln for ln in FINAL[tset]
+                    if ln.type in ("IP-CIDR", "IP-CIDR6")]
+        for other in others:
+            d = decompose_hits(ip_lines, get_index(other, FINAL[other]))
+            print(f"IP overlap {tset} vs {other}: exact {d['exact']}, "
+                  f"ip-overlap {d['ip-overlap']}")
     print("\n== notes ==")
     for n in REPORT["notes"]:
         print("-", n)

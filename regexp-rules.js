@@ -20,6 +20,9 @@
 //
 // If the script is missing or scripting is disabled, Surge
 // treats the SCRIPT rule as not matched and later rules apply.
+// The matching logic is wrapped in try/catch: any exception
+// (e.g. a pattern JavaScriptCore rejects) falls back to
+// matched:false, and $done is called exactly once per run.
 
 var PATTERNS = {
   "lan": [
@@ -194,15 +197,19 @@ var PATTERNS = {
   ]
 };
 
-var group = (typeof $argument !== "undefined" && $argument)
-  ? String($argument) : "";
-var host = (typeof $request !== "undefined" && $request && $request.hostname)
-  ? String($request.hostname).toLowerCase() : "";
 var matched = false;
-var list = PATTERNS[group];
-if (host && list) {
-  for (var i = 0; i < list.length; i++) {
-    if (new RegExp(list[i]).test(host)) { matched = true; break; }
+try {
+  var group = (typeof $argument !== "undefined" && $argument)
+    ? String($argument) : "";
+  var host = (typeof $request !== "undefined" && $request && $request.hostname)
+    ? String($request.hostname).toLowerCase() : "";
+  var list = PATTERNS[group];
+  if (host && list) {
+    for (var i = 0; i < list.length; i++) {
+      if (new RegExp(list[i]).test(host)) { matched = true; break; }
+    }
   }
+} catch (e) {
+  matched = false;
 }
 $done({ matched: matched });
