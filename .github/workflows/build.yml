@@ -1,3 +1,5 @@
+name: build-rules
+
 on:
   schedule:
     - cron: '0 22 * * *'  # Daily 06:00 Asia/Singapore
@@ -15,7 +17,7 @@ jobs:
       - name: Fetch upstream sources
         run: |
           set -euo pipefail
-          mkdir -p src/sukka
+          mkdir -p src/sukka src/service-ips
           git clone --depth 1 https://github.com/v2fly/domain-list-community.git src/dlc
           curl --fail -sSL -o src/geoip.dat https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest/download/geoip.dat
           base=https://ruleset.skk.moe/List
@@ -27,6 +29,15 @@ jobs:
           curl --fail -sSL -o src/sukka/non_ip_download.conf      $base/non_ip/download.conf
           curl --fail -sSL -o src/sukka/non_ip_stream.conf        $base/non_ip/stream.conf
           curl --fail -sSL -o src/sukka/ip_stream.conf            $base/ip/stream.conf
+          curl --fail -sSL -o src/service-ips/telegram.txt       https://core.telegram.org/resources/cidr.txt
+          curl --fail -sSL -o src/service-ips/aws-ip-ranges.json https://ip-ranges.amazonaws.com/ip-ranges.json
+          curl --fail -sSL -o src/service-ips/goog.json          https://www.gstatic.com/ipranges/goog.json
+          curl --fail -sSL -o src/service-ips/fastly.json        https://api.fastly.com/public-ip-list
+          curl --fail -sSL -o src/service-ips/cloudflare-v4.txt  https://www.cloudflare.com/ips-v4
+          curl --fail -sSL -o src/service-ips/cloudflare-v6.txt  https://www.cloudflare.com/ips-v6
+          curl --fail -sSL -o src/service-ips/meta-ripestat.json "https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS32934"
+          curl --fail -sSL -o src/service-ips/openai-voice.json  https://openai.com/chatgpt-voice.json
+          curl --fail -sSL -o src/service-ips/anthropic-as399358.json "https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS399358"
 
       - name: Build rule sets
         run: |
