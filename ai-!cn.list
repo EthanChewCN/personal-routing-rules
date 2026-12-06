@@ -2,7 +2,7 @@
 # Sources: v2fly/domain-list-community data/category-ai-!cn (MIT)
 # Built: 2026-12-06
 # Entries: 227 (DOMAIN-SUFFIX: 188, DOMAIN: 39)
-# Regexp entries dropped (not representable in Surge): 1 — see LOSSES.md
+# Regexp entries implemented as SCRIPT rules: 1 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,agentclientprotocol.com
 DOMAIN-SUFFIX,ai.meta.com

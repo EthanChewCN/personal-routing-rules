@@ -3,7 +3,7 @@
 # Built: 2026-12-06
 # Entries: 13469 (DOMAIN-SUFFIX: 8052, DOMAIN: 14, DOMAIN-WILDCARD: 1, IP-CIDR: 4133, IP-CIDR6: 1269)
 # Regexp entries converted to DOMAIN-WILDCARD: 1 — see LOSSES.md
-# Regexp entries dropped (not representable in Surge): 2 — see LOSSES.md
+# Regexp entries implemented as SCRIPT rules: 2 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,0033.cn
 DOMAIN-SUFFIX,00cdn.com

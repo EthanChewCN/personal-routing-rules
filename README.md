@@ -82,13 +82,61 @@ RULE-SET,...,geolocation-!cn.list,<policy>
 RULE-SET,...,geolocation-cn.list,<policy>
 ```
 
+## Regexp patterns via a rule script (regexp-rules.js)
+
+Some DLC categories carry `regexp:` entries. Surge has no host-regexp
+rule type, and almost none of these patterns are provably equivalent to
+a DOMAIN-WILDCARD glob, so the pipeline ships them in
+[regexp-rules.js](regexp-rules.js) instead: a Surge rule script that
+tests `$request.hostname` against the original patterns in JavaScript
+RegExp (the patterns are grouped by the set they belong to; the group is
+selected with the script's `argument`). This is a companion to the sets,
+not a 17th set — it only takes effect with the wiring below.
+
+Add these definitions to the `[Script]` section of your profile:
+
+```
+[Script]
+regexp-geolocation-not-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=geolocation-!cn, engine=jsc
+regexp-geolocation-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=geolocation-cn, engine=jsc
+regexp-lan = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=lan, engine=jsc
+regexp-ai-not-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=ai-!cn, engine=jsc
+```
+
+Then add one SCRIPT rule per group to `[Rule]`, placed **directly above
+the RULE-SET line of the corresponding set, with the same policy** as
+that set:
+
+```
+SCRIPT,regexp-geolocation-not-cn,<policy>   # directly above the geolocation-!cn.list RULE-SET line
+SCRIPT,regexp-geolocation-cn,<policy>   # directly above the geolocation-cn.list RULE-SET line
+SCRIPT,regexp-lan,<policy>   # directly above the lan.list RULE-SET line
+SCRIPT,regexp-ai-not-cn,<policy>   # directly above the ai-!cn.list RULE-SET line
+```
+
+Notes:
+
+- The script is synchronous and tiny (a linear scan of `new RegExp`
+  tests over one hostname), and Surge caches its result per request
+  evaluation.
+- Case handling: the script lowercases the hostname before testing,
+  matching how domain names are compared. (Patterns that carried a
+  leading `(?i)` in DLC had it stripped and their literals lowercased at
+  build time — same net effect, recorded in LOSSES.md.)
+- Failure mode: if the script is missing or scripting is disabled,
+  Surge treats each SCRIPT rule as **not matched** and evaluation
+  continues with the later rules. Nothing breaks; the regexp coverage
+  for that set is simply absent until the script is back.
+
 ## Known losses
 
-Most DLC `regexp:` entries cannot be represented in Surge (URL-REGEX
-matches URLs, not domains, and is not interchangeable). The few that are
-provably equivalent to a DOMAIN-WILDCARD glob are converted; the rest are
-dropped during conversion and listed, each with the construct that blocks
-conversion, in [LOSSES.md](LOSSES.md).
+DLC `regexp:` entries have no Surge rule-type equivalent (URL-REGEX
+matches URLs, not domains). They are handled three ways, in order of
+preference: the few provably equivalent to a DOMAIN-WILDCARD glob are
+converted inline in their set; the rest run in JavaScript via
+`regexp-rules.js` (previous section); any whose constructs JavaScript
+RegExp cannot express at all stay dropped. [LOSSES.md](LOSSES.md) lists
+every entry and which route it took.
 
 ## Licenses & attribution
 
