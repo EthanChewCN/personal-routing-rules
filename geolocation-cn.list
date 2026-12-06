@@ -1,8 +1,9 @@
 # geolocation-cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus sets 1-13; IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)
 # Built: 2026-12-06
-# Entries: 13468 (DOMAIN-SUFFIX: 8052, DOMAIN: 14, IP-CIDR: 4133, IP-CIDR6: 1269)
-# Regexp entries dropped (not representable in Surge): 3 — see LOSSES.md
+# Entries: 13469 (DOMAIN-SUFFIX: 8052, DOMAIN: 14, DOMAIN-WILDCARD: 1, IP-CIDR: 4133, IP-CIDR6: 1269)
+# Regexp entries converted to DOMAIN-WILDCARD: 1 — see LOSSES.md
+# Regexp entries dropped (not representable in Surge): 2 — see LOSSES.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,0033.cn
 DOMAIN-SUFFIX,00cdn.com
@@ -8070,6 +8071,7 @@ DOMAIN,storage.moegirl.org.cn
 DOMAIN,time.izatcloud.net
 DOMAIN,time.xtracloud.net
 DOMAIN,xtratime.qcomgeo2.com
+DOMAIN-WILDCARD,?*-mihayo.akamaized.net
 IP-CIDR,1.1.8.0/24
 IP-CIDR,1.2.4.0/24
 IP-CIDR,1.8.1.0/24

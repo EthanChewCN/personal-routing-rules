@@ -84,9 +84,11 @@ RULE-SET,...,geolocation-cn.list,<policy>
 
 ## Known losses
 
-DLC `regexp:` entries cannot be represented in Surge (URL-REGEX matches
-URLs, not domains, and is not interchangeable). They are dropped during
-conversion and listed in [LOSSES.md](LOSSES.md).
+Most DLC `regexp:` entries cannot be represented in Surge (URL-REGEX
+matches URLs, not domains, and is not interchangeable). The few that are
+provably equivalent to a DOMAIN-WILDCARD glob are converted; the rest are
+dropped during conversion and listed, each with the construct that blocks
+conversion, in [LOSSES.md](LOSSES.md).
 
 ## Licenses & attribution
 
