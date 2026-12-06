@@ -1,5 +1,3 @@
-name: build-rules
-
 on:
   schedule:
     - cron: '0 22 * * *'  # Daily 06:00 Asia/Singapore
@@ -33,13 +31,13 @@ jobs:
       - name: Build rule sets
         run: |
           python3 build.py
-          cp dist/*.list dist/README.md dist/RELATIONS.md dist/LOSSES.md .
+          cp dist/*.list dist/README.md dist/RELATIONS.md dist/LOSSES.md dist/regexp-rules.js .
 
       - name: Commit and push if changed
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- '*.list' README.md RELATIONS.md LOSSES.md
+          git add -- '*.list' README.md RELATIONS.md LOSSES.md regexp-rules.js
           if git diff --cached --quiet; then
             echo "No changes."
           else
