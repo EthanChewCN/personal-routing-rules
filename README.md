@@ -64,7 +64,7 @@ rules behind it:
 ## Recommended [Rule] order
 
 ```
-RULE-SET,https://raw.githubusercontent.com/<you>/personal-routing-rules/main/lan.list,<policy>
+RULE-SET,https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/lan.list,<policy>
 RULE-SET,...,douyin.list,<policy>
 RULE-SET,...,crypto.list,<policy>
 RULE-SET,...,tiktok.list,<policy>
