@@ -247,19 +247,237 @@ class Line:
 
 KIND2TYPE = {"suffix": "DOMAIN-SUFFIX", "full": "DOMAIN", "keyword": "DOMAIN-KEYWORD"}
 
+# ---------------------------------------------------------------- regexp -> wildcard
+#
+# Surge has no host-regexp rule type. A DLC `regexp:` entry may be turned
+# into a DOMAIN-WILDCARD line ONLY when the glob provably matches exactly
+# the same hostname set. Strict grammar for the pattern body:
+#   literal chars, \. (and other escaped punctuation), .*  -> *
+#   .+ -> ?*   (one-or-more: '?' takes the first char, '*' the rest)
+# Anchors ^...$ are required. The prefix group (^|\.) means "the bare
+# domain OR any subdomain of it" — one glob cannot express that ('*foo'
+# would also match 'xfoo'), so it blocks conversion unless the body starts
+# with .* (then the subdomain case is already a subset of the bare case).
+# Character classes, alternation/groups, quantifiers on literals, \d \S
+# \w and friends all block conversion. Every conversion is additionally
+# proven by sample agreement (below) before it is accepted.
+
+def _glob_match(glob, s):
+    """Surge DOMAIN-WILDCARD semantics: '*' any run of chars, '?' one char."""
+    rx = "".join(".*" if c == "*" else "." if c == "?" else re.escape(c)
+                 for c in glob)
+    return re.fullmatch(rx, s, re.IGNORECASE) is not None
+
+
+def _class_reason(body, i):
+    """Reason string for a character class at body[i] == '[', including a
+    trailing quantifier if present."""
+    j = body.find("]", i)
+    if j == -1:
+        return "unterminated character class"
+    cls, q, k = body[i:j + 1], "", j + 1
+    if k < len(body) and body[k] in "+*?":
+        q = body[k]
+    elif k < len(body) and body[k] == "{":
+        e = body.find("}", k)
+        if e != -1:
+            q = body[k:e + 1]
+    return f"character class {cls}{q}"
+
+
+def _group_reason(body, i):
+    """Reason string for a group at body[i] == '(', including quantifier."""
+    depth, j = 0, i
+    while j < len(body):
+        if body[j] == "\\":
+            j += 2
+            continue
+        if body[j] == "(":
+            depth += 1
+        elif body[j] == ")":
+            depth -= 1
+            if depth == 0:
+                break
+        j += 1
+    if j >= len(body):
+        return "unterminated group"
+    grp, q, k = body[i:j + 1], "", j + 1
+    if k < len(body) and body[k] in "+*?":
+        q = body[k]
+    elif k < len(body) and body[k] == "{":
+        e = body.find("}", k)
+        if e != -1:
+            q = body[k:e + 1]
+    kind = "alternation group" if "|" in grp else "group"
+    return f"{kind} {grp}{q}"
+
+
+def _scan_body(body):
+    """Tokenize a regexp body under the strict grammar.
+    Returns (tokens, None) or (None, first blocking reason).
+    Tokens: ('lit', ch) | ('star',) | ('plusany',)."""
+    tokens, last_lit = [], None
+    i, n = 0, len(body)
+    while i < n:
+        c = body[i]
+        if c == "\\":
+            if i + 1 >= n:
+                return None, "trailing backslash"
+            d = body[i + 1]
+            if d == ".":
+                tokens.append(("lit", ".")); last_lit = "."; i += 2; continue
+            if d.isalnum():
+                q, j = "", i + 2
+                if j < n and body[j] in "+*?":
+                    q = body[j]
+                elif j < n and body[j] == "{":
+                    e = body.find("}", j)
+                    if e != -1:
+                        q = body[j:e + 1]
+                return None, f"escape \\{d}{q}"
+            if d in "*?,":
+                return None, f"escaped glob metachar \\{d} cannot be expressed"
+            tokens.append(("lit", d)); last_lit = d; i += 2; continue
+        if c == ".":
+            if i + 1 < n and body[i + 1] == "*":
+                tokens.append(("star",)); last_lit = None; i += 2; continue
+            if i + 1 < n and body[i + 1] == "+":
+                tokens.append(("plusany",)); last_lit = None; i += 2; continue
+            return None, "unescaped '.' (any-char)"
+        if c == "[":
+            return None, _class_reason(body, i)
+        if c == "(":
+            return None, _group_reason(body, i)
+        if c in "+*?":
+            who = f" on literal '{last_lit}'" if last_lit else ""
+            return None, f"quantifier '{c}'{who}"
+        if c == "{":
+            e = body.find("}", i)
+            return None, f"quantifier {body[i:e + 1] if e != -1 else '{...}'}"
+        if c in "^$":
+            return None, f"stray anchor '{c}'"
+        if c == "|":
+            return None, "alternation '|'"
+        if c == ")":
+            return None, "unmatched ')'"
+        if c in ", ":
+            return None, "character not allowed in a rule value"
+        tokens.append(("lit", c)); last_lit = c; i += 1
+    return tokens, None
+
+
+def _token_samples(tokens):
+    """Positive hostnames generated from the parsed tokens."""
+    opts = []
+    for t in tokens:
+        if t[0] == "lit":
+            opts.append([t[1]])
+        elif t[0] == "star":
+            opts.append(["", "a", "www", "a.b", "x-y_z", "srv01"])
+        else:  # plusany
+            opts.append(["a", "cdn", "a.b-c", "0", "srv-01", "x.y.z"])
+    base = [o[0] for o in opts]
+    samples = {"".join(base), "".join(base).upper()}
+    for pos, o in enumerate(opts):
+        for alt in o[1:]:
+            v = list(base); v[pos] = alt
+            samples.add("".join(v))
+    samples.add("".join(o[-1] for o in opts))
+    return sorted(samples)
+
+
+def _negative_samples(positives):
+    negs = set()
+    for s in positives:
+        if len(s) > 1:
+            negs.add(s[1:])
+            negs.add(s[:-1])
+        for pos in {0, len(s) // 2, len(s) - 1}:
+            if 0 <= pos < len(s):
+                negs.add(s[:pos] + "q" + s[pos + 1:])
+                negs.add(s[:pos] + s[pos + 1:])
+        negs.add(s + "x")
+        negs.add("z" + s)
+    return sorted(negs)
+
+
+def analyze_regexp(pattern):
+    """(glob, None) if the DLC regexp is provably equivalent to a single
+    DOMAIN-WILDCARD glob, else (None, blocking reason)."""
+    body = pattern
+    prefix_group = False
+    if body.startswith("(^|\\.)"):
+        prefix_group = True
+        body = body[len("(^|\\.)"):]
+    start_anchor = body.startswith("^")
+    if start_anchor:
+        body = body[1:]
+    end_anchor = body.endswith("$")
+    if end_anchor:
+        body = body[:-1]
+    tokens, blocker = _scan_body(body)
+    if blocker:
+        return None, blocker
+    if prefix_group:
+        if not end_anchor:
+            return None, "unanchored pattern (no trailing $)"
+        if not (tokens and tokens[0][0] == "star"):
+            return None, ("prefix group (^|\\.) — 'bare domain or any "
+                          "subdomain' needs two globs, one rule holds one")
+    elif not (start_anchor and end_anchor):
+        return None, "unanchored pattern (needs ^...$ for a provable match)"
+    glob = "".join(t[1] if t[0] == "lit" else "*" if t[0] == "star" else "?*"
+                   for t in tokens)
+    # Mechanical proof: regexp (fullmatch) and glob must agree on every
+    # generated sample, with at least 6 positives and 6 negatives tested.
+    pos = _token_samples(tokens)
+    pool = pos + _negative_samples(pos)
+    n_pos = n_neg = 0
+    for s in pool:
+        r = re.fullmatch(pattern, s, re.IGNORECASE) is not None
+        if r != _glob_match(glob, s):
+            return None, f"sample equivalence check failed on {s!r}"
+        if r:
+            n_pos += 1
+        else:
+            n_neg += 1
+    if n_pos < 6 or n_neg < 6:
+        return None, ("too few samples to verify equivalence "
+                      f"({n_pos} positive, {n_neg} negative)")
+    return glob, None
+
+
+def regexp_to_wildcard(pattern):
+    """DOMAIN-WILDCARD glob provably equivalent to the regexp, or None."""
+    glob, _ = analyze_regexp(pattern)
+    return glob
+
 
 def convert_entries(entries):
-    """DLC entries -> (lines, regexp_patterns_dropped)."""
-    lines, losses, seen = [], [], set()
+    """DLC entries -> (lines, losses, converted).
+    losses: [(pattern, blocking reason)]; converted: [(pattern, glob)]."""
+    lines, losses, converted, seen = [], [], [], set()
+    conv_seen, loss_seen = set(), set()
     for e in entries:
         if e.kind == "regexp":
-            losses.append(e.value)
+            glob, reason = analyze_regexp(e.value)
+            if glob is not None:
+                if e.value not in conv_seen:
+                    conv_seen.add(e.value)
+                    converted.append((e.value, glob))
+                ln = Line("DOMAIN-WILDCARD", glob)
+                if ln.key() not in seen:
+                    seen.add(ln.key())
+                    lines.append(ln)
+            elif e.value not in loss_seen:
+                loss_seen.add(e.value)
+                losses.append((e.value, reason))
             continue
         ln = Line(KIND2TYPE[e.kind], e.value)
         if ln.key() not in seen:
             seen.add(ln.key())
             lines.append(ln)
-    return lines, losses
+    return lines, losses, converted
 
 
 def parse_sukka_line(raw):
@@ -444,13 +662,15 @@ def classify(a_hit, a_total, b_hit, b_total):
 
 # ---------------------------------------------------------------- build sets
 
-SETS_META = {}   # name -> dict(sources=str, losses=[patterns])
+SETS_META = {}   # name -> dict(sources, losses=[(pattern, reason)],
+                 #              converted=[(pattern, glob)])
 FINAL = {}       # name -> [Line] final output lines (before header)
 REPORT = {"removed": {}, "notes": []}
 
 
-def reg(name, lines, sources, losses=()):
-    SETS_META[name] = {"sources": sources, "losses": list(losses)}
+def reg(name, lines, sources, losses=(), converted=()):
+    SETS_META[name] = {"sources": sources, "losses": list(losses),
+                       "converted": list(converted)}
     FINAL[name] = lines
 
 
@@ -459,9 +679,9 @@ def build_sets(geoip):
     for name, cat in (("douyin", "douyin"),
                       ("crypto", "category-cryptocurrency"),
                       ("tiktok", "tiktok")):
-        lines, losses = convert_entries(expand(cat))
+        lines, losses, conv = convert_entries(expand(cat))
         reg(name, cleanup(lines),
-            f"v2fly/domain-list-community data/{cat} (MIT)", losses)
+            f"v2fly/domain-list-community data/{cat} (MIT)", losses, conv)
 
     # 4: Sukka cdn (domainset + non_ip)
     reg("cdn", cleanup(load_sukka_domainset("domainset_cdn.conf")
@@ -469,9 +689,9 @@ def build_sets(geoip):
         "Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0)")
 
     # 5: AI !cn
-    lines, losses = convert_entries(expand("category-ai-!cn"))
+    lines, losses, conv = convert_entries(expand("category-ai-!cn"))
     reg("ai-!cn", cleanup(lines),
-        "v2fly/domain-list-community data/category-ai-!cn (MIT)", losses)
+        "v2fly/domain-list-community data/category-ai-!cn (MIT)", losses, conv)
 
     # 6: Sukka apple_cdn
     reg("apple-cdn", cleanup(load_sukka_domainset("domainset_apple_cdn.conf")),
@@ -490,19 +710,21 @@ def build_sets(geoip):
         if e.key() not in seen:
             seen.add(e.key())
             cn_entries.append(e)
-    lines8, losses8 = convert_entries(cn_entries)
+    lines8, losses8, conv8 = convert_entries(cn_entries)
     lines8 = cleanup(lines8)
     reg("apple-cn", lines8,
-        "v2fly/domain-list-community data/apple, @cn attribute subset (MIT)", losses8)
+        "v2fly/domain-list-community data/apple, @cn attribute subset (MIT)",
+        losses8, conv8)
     REPORT["notes"].append(
         f"apple-cn: affiliation entries found: {len(aff)}; @cn-subset entries: {len(cn_entries)}")
 
     # 7: apple minus apple-cn
-    lines7, losses7 = convert_entries(apple_all)
+    lines7, losses7, conv7 = convert_entries(apple_all)
     lines7, rm = subtract(lines7, lines8)
     REPORT["removed"]["apple (minus apple-cn)"] = rm
     reg("apple", cleanup(lines7),
-        "v2fly/domain-list-community data/apple (MIT), minus apple-cn", losses7)
+        "v2fly/domain-list-community data/apple (MIT), minus apple-cn",
+        losses7, conv7)
 
     # 9: Sukka microsoft_cdn verbatim
     reg("microsoft-cdn", cleanup(load_sukka("non_ip_microsoft_cdn.conf")),
@@ -510,15 +732,17 @@ def build_sets(geoip):
 
     # 10: microsoft @cn subset; 11: microsoft minus that subset
     ms_all = expand("microsoft")
-    lines10, losses10 = convert_entries(attr_subset(ms_all, "cn"))
+    lines10, losses10, conv10 = convert_entries(attr_subset(ms_all, "cn"))
     lines10 = cleanup(lines10)
     reg("microsoft-cn", lines10,
-        "v2fly/domain-list-community data/microsoft, @cn attribute subset (MIT)", losses10)
-    lines11, losses11 = convert_entries(ms_all)
+        "v2fly/domain-list-community data/microsoft, @cn attribute subset (MIT)",
+        losses10, conv10)
+    lines11, losses11, conv11 = convert_entries(ms_all)
     lines11, rm = subtract(lines11, lines10)
     REPORT["removed"]["microsoft (minus microsoft-cn)"] = rm
     reg("microsoft", cleanup(lines11),
-        "v2fly/domain-list-community data/microsoft (MIT), minus microsoft-cn", losses11)
+        "v2fly/domain-list-community data/microsoft (MIT), minus microsoft-cn",
+        losses11, conv11)
 
     # 12: Sukka download (domainset + non_ip)
     reg("download", cleanup(load_sukka_domainset("domainset_download.conf")
@@ -556,27 +780,30 @@ def build_sets(geoip):
                if ln.type.startswith("DOMAIN") or ln.type == "URL-REGEX"]
 
     # 14: geolocation-!cn minus union of 1-13
-    lines14, losses14 = convert_entries(expand("geolocation-!cn"))
+    lines14, losses14, conv14 = convert_entries(expand("geolocation-!cn"))
     lines14, rm = subtract(lines14, union13)
     REPORT["removed"]["geolocation-!cn (minus sets 1-13)"] = rm
     reg("geolocation-!cn", cleanup(lines14),
-        "v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-13", losses14)
+        "v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-13",
+        losses14, conv14)
 
     # 15: geolocation-cn minus union of 1-13, plus geoip CN tail
-    lines15, losses15 = convert_entries(expand("geolocation-cn"))
+    lines15, losses15, conv15 = convert_entries(expand("geolocation-cn"))
     lines15, rm = subtract(lines15, union13)
     REPORT["removed"]["geolocation-cn (minus sets 1-13)"] = rm
     lines15 = lines15 + cidr_lines(geoip.get("CN", []))
     reg("geolocation-cn", cleanup(lines15),
         "v2fly/domain-list-community data/geolocation-cn (MIT), minus sets 1-13; "
-        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)", losses15)
+        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)",
+        losses15, conv15)
 
     # 16: lan = DLC private + geoip PRIVATE
-    lines16, losses16 = convert_entries(expand("private"))
+    lines16, losses16, conv16 = convert_entries(expand("private"))
     lines16 = lines16 + cidr_lines(geoip.get("PRIVATE", []))
     reg("lan", cleanup(lines16),
         "v2fly/domain-list-community data/private (MIT); "
-        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0)", losses16)
+        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0)",
+        losses16, conv16)
 
 # ---------------------------------------------------------------- output
 
@@ -596,13 +823,17 @@ def write_outputs():
         cnt = ", ".join(f"{t}: {counts[t]}" for t in
                         sorted(counts, key=lambda t: GROUP_ORDER.get(t, 9)))
         losses = SETS_META[name]["losses"]
+        converted = SETS_META[name].get("converted", [])
         hdr = [f"# {name} — Surge RULE-SET (personal-routing-rules)",
                f"# Sources: {SETS_META[name]['sources']}",
                f"# Built: {BUILD_DATE}",
                f"# Entries: {len(lines)} ({cnt})"]
+        if converted:
+            hdr.append(f"# Regexp entries converted to DOMAIN-WILDCARD: "
+                       f"{len(converted)} — see LOSSES.md")
         if losses:
             hdr.append(f"# Regexp entries dropped (not representable in Surge): "
-                       f"{len(set(losses))} — see LOSSES.md")
+                       f"{len(losses)} — see LOSSES.md")
         hdr.append("# Note: this file sets no per-rule flags; add flags such as "
                    "the resolution flag on the RULE-SET reference line if wanted.")
         with open(os.path.join(DIST, FILENAMES[name]), "w", encoding="utf-8") as f:
@@ -612,20 +843,32 @@ def write_outputs():
 
     # LOSSES.md
     with open(os.path.join(DIST, "LOSSES.md"), "w", encoding="utf-8") as f:
-        f.write("# Dropped regexp entries\n\n")
-        f.write("DLC `regexp:` entries have no Surge rule-type equivalent and were "
-                "dropped during conversion. Grouped by output set.\n")
-        any_loss = False
+        f.write("# Regexp entries: converted and dropped\n\n")
+        f.write("DLC `regexp:` entries target hostnames; Surge has no "
+                "host-regexp rule type (URL-REGEX matches full URLs and is "
+                "not equivalent). An entry is converted to DOMAIN-WILDCARD "
+                "only when the glob is provably equivalent to the regexp "
+                "(strict grammar + sample-based proof in `build.py`); the "
+                "rest are dropped and listed with the construct that blocks "
+                "conversion.\n")
+        all_conv = [(name, p, g) for name in DISPLAY_ORDER
+                    for p, g in SETS_META[name].get("converted", [])]
+        f.write(f"\n## Converted to DOMAIN-WILDCARD ({len(all_conv)})\n\n")
+        if all_conv:
+            for name, p, g in all_conv:
+                f.write(f"- `regexp:{p}` → `DOMAIN-WILDCARD,{g}` "
+                        f"(set: {name})\n")
+        else:
+            f.write("(none)\n")
+        total_loss = sum(len(SETS_META[n]["losses"]) for n in DISPLAY_ORDER)
+        f.write(f"\n## Still dropped ({total_loss})\n")
         for name in DISPLAY_ORDER:
-            losses = sorted(set(SETS_META[name]["losses"]))
+            losses = SETS_META[name]["losses"]
             if not losses:
                 continue
-            any_loss = True
-            f.write(f"\n## {name} ({len(losses)})\n\n")
-            for p in losses:
-                f.write(f"- `regexp:{p}`\n")
-        if not any_loss:
-            f.write("\n(none)\n")
+            f.write(f"\n### {name} ({len(losses)})\n\n")
+            for p, reason in sorted(losses):
+                f.write(f"- `regexp:{p}` — blocked: {reason}\n")
 
 
 def write_relations():
@@ -739,9 +982,11 @@ RULE-SET,...,geolocation-cn.list,<policy>
 
 ## Known losses
 
-DLC `regexp:` entries cannot be represented in Surge (URL-REGEX matches
-URLs, not domains, and is not interchangeable). They are dropped during
-conversion and listed in [LOSSES.md](LOSSES.md).
+Most DLC `regexp:` entries cannot be represented in Surge (URL-REGEX
+matches URLs, not domains, and is not interchangeable). The few that are
+provably equivalent to a DOMAIN-WILDCARD glob are converted; the rest are
+dropped during conversion and listed, each with the construct that blocks
+conversion, in [LOSSES.md](LOSSES.md).
 
 ## Licenses & attribution
 
@@ -793,6 +1038,18 @@ def verify():
                     problems.append(f"{name}: empty value: {ln.raw}")
             else:
                 problems.append(f"{name}: unknown rule type: {ln.raw}")
+    # Regexp->wildcard conversions: re-run the analyzer (which includes
+    # the sample-agreement proof) and confirm the glob reached the output.
+    for name in DISPLAY_ORDER:
+        for pattern, glob in SETS_META[name].get("converted", []):
+            g2, reason = analyze_regexp(pattern)
+            if g2 != glob:
+                problems.append(f"{name}: conversion recheck failed for "
+                                f"{pattern!r}: {reason}")
+            elif not any(ln.type == "DOMAIN-WILDCARD" and ln.value == glob
+                         for ln in FINAL[name]):
+                problems.append(f"{name}: converted wildcard missing from "
+                                f"output: {glob}")
     # Required disjointness, decomposed. The construction guarantees one
     # direction: no entry of a subtracted set (apple, microsoft, the two
     # geolocation aggregates) is identical to, or covered by a DOMAIN-SUFFIX
@@ -854,6 +1111,14 @@ def main():
     for name in DISPLAY_ORDER:
         c = Counter(ln.type for ln in FINAL[name])
         print(f"{name:18s} {len(FINAL[name]):6d}  {dict(c)}")
+    print("\n== regexp -> DOMAIN-WILDCARD conversions ==")
+    n_conv = 0
+    for name in DISPLAY_ORDER:
+        for p, g in SETS_META[name].get("converted", []):
+            n_conv += 1
+            print(f"{name}: regexp:{p} -> DOMAIN-WILDCARD,{g}")
+    n_loss = sum(len(SETS_META[n]["losses"]) for n in DISPLAY_ORDER)
+    print(f"converted: {n_conv}; still dropped: {n_loss}")
     print("\n== removed by subtraction ==")
     for k, v in REPORT["removed"].items():
         print(f"{k}: {v}")
