@@ -1,6 +1,6 @@
 # microsoft-cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/microsoft, @cn attribute subset (MIT)
-# Built: 2026-12-06
+# Built: 2026-12-07
 # Entries: 189 (DOMAIN-SUFFIX: 139, DOMAIN: 50)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,21vbc.com

@@ -1,6 +1,6 @@
 # Pairwise relationships between the 16 sets
 
-Computed from the actual output files on 2026-12-06. Two entries count as intersecting when they are identical, when one domain is covered by the other's DOMAIN-SUFFIX, or when two IP networks overlap. `A→B` = entries of A that intersect B.
+Computed from the actual output files on 2026-12-07. Two entries count as intersecting when they are identical, when one domain is covered by the other's DOMAIN-SUFFIX, or when two IP networks overlap. `A→B` = entries of A that intersect B.
 
 | Set A | Set B | A→B | B→A | Class |
 |---|---|---|---|---|

@@ -1,6 +1,6 @@
 # microsoft-cdn — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/non_ip/microsoft_cdn.conf (AGPL-3.0)
-# Built: 2026-12-06
+# Built: 2026-12-07
 # Entries: 53 (DOMAIN-SUFFIX: 45, DOMAIN: 6, URL-REGEX: 2)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,azuremigrate.download.prss.microsoft.com
