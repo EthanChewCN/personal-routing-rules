@@ -1,6 +1,6 @@
 # streaming — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/non_ip/stream.conf + List/ip/stream.conf (AGPL-3.0), minus TikTok domains
-# Built: 2026-12-07
+# Built: 2026-12-08
 # Entries: 348 (DOMAIN-SUFFIX: 193, DOMAIN: 60, DOMAIN-KEYWORD: 13, USER-AGENT: 49, PROCESS-NAME: 14, IP-CIDR: 15, IP-CIDR6: 4)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,4gtv.tv

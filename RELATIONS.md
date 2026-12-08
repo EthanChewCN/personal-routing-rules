@@ -1,6 +1,6 @@
 # Pairwise relationships between the 16 sets
 
-Computed from the actual output files on 2026-12-07. Two entries count as intersecting when they are identical, when one domain is covered by the other's DOMAIN-SUFFIX, or when two IP networks overlap. `A→B` = entries of A that intersect B.
+Computed from the actual output files on 2026-12-08. Two entries count as intersecting when they are identical, when one domain is covered by the other's DOMAIN-SUFFIX, or when two IP networks overlap. `A→B` = entries of A that intersect B.
 
 | Set A | Set B | A→B | B→A | Class |
 |---|---|---|---|---|
@@ -8,7 +8,7 @@ Computed from the actual output files on 2026-12-07. Two entries count as inters
 | lan | crypto | 0/160 | 0/247 | disjoint |
 | lan | tiktok | 0/160 | 0/39 | disjoint |
 | lan | cdn | 0/160 | 0/4789 | disjoint |
-| lan | ai-!cn | 0/160 | 0/828 | disjoint |
+| lan | ai-!cn | 0/160 | 0/1073 | disjoint |
 | lan | apple-cn | 0/160 | 0/302 | disjoint |
 | lan | apple-cdn | 0/160 | 0/160 | disjoint |
 | lan | apple | 0/160 | 0/1360 | disjoint |
@@ -22,7 +22,7 @@ Computed from the actual output files on 2026-12-07. Two entries count as inters
 | douyin | crypto | 0/71 | 0/247 | disjoint |
 | douyin | tiktok | 0/71 | 0/39 | disjoint |
 | douyin | cdn | 0/71 | 0/4789 | disjoint |
-| douyin | ai-!cn | 0/71 | 0/828 | disjoint |
+| douyin | ai-!cn | 0/71 | 0/1073 | disjoint |
 | douyin | apple-cn | 0/71 | 0/302 | disjoint |
 | douyin | apple-cdn | 0/71 | 0/160 | disjoint |
 | douyin | apple | 0/71 | 0/1360 | disjoint |
@@ -35,7 +35,7 @@ Computed from the actual output files on 2026-12-07. Two entries count as inters
 | douyin | geolocation-cn | 0/71 | 0/13469 | disjoint |
 | crypto | tiktok | 0/247 | 0/39 | disjoint |
 | crypto | cdn | 25/247 | 32/4789 | partial-overlap |
-| crypto | ai-!cn | 0/247 | 0/828 | disjoint |
+| crypto | ai-!cn | 0/247 | 0/1073 | disjoint |
 | crypto | apple-cn | 0/247 | 0/302 | disjoint |
 | crypto | apple-cdn | 0/247 | 0/160 | disjoint |
 | crypto | apple | 0/247 | 0/1360 | disjoint |
@@ -47,7 +47,7 @@ Computed from the actual output files on 2026-12-07. Two entries count as inters
 | crypto | geolocation-!cn | 5/247 | 3/21839 | partial-overlap |
 | crypto | geolocation-cn | 0/247 | 0/13469 | disjoint |
 | tiktok | cdn | 10/39 | 7/4789 | partial-overlap |
-| tiktok | ai-!cn | 0/39 | 0/828 | disjoint |
+| tiktok | ai-!cn | 0/39 | 0/1073 | disjoint |
 | tiktok | apple-cn | 0/39 | 0/302 | disjoint |
 | tiktok | apple-cdn | 0/39 | 0/160 | disjoint |
 | tiktok | apple | 0/39 | 0/1360 | disjoint |
@@ -58,7 +58,7 @@ Computed from the actual output files on 2026-12-07. Two entries count as inters
 | tiktok | streaming | 0/39 | 0/348 | disjoint |
 | tiktok | geolocation-!cn | 6/39 | 3/21839 | partial-overlap |
 | tiktok | geolocation-cn | 0/39 | 0/13469 | disjoint |
-| cdn | ai-!cn | 44/4789 | 33/828 | partial-overlap |
+| cdn | ai-!cn | 44/4789 | 33/1073 | partial-overlap |
 | cdn | apple-cn | 0/4789 | 0/302 | disjoint |
 | cdn | apple-cdn | 2/4789 | 2/160 | partial-overlap |
 | cdn | apple | 11/4789 | 5/1360 | partial-overlap |
@@ -69,16 +69,16 @@ Computed from the actual output files on 2026-12-07. Two entries count as inters
 | cdn | streaming | 61/4789 | 48/348 | partial-overlap |
 | cdn | geolocation-!cn | 1049/4789 | 515/21839 | partial-overlap |
 | cdn | geolocation-cn | 16/4789 | 9/13469 | partial-overlap |
-| ai-!cn | apple-cn | 0/828 | 0/302 | disjoint |
-| ai-!cn | apple-cdn | 0/828 | 0/160 | disjoint |
-| ai-!cn | apple | 0/828 | 0/1360 | disjoint |
-| ai-!cn | microsoft-cdn | 0/828 | 0/53 | disjoint |
-| ai-!cn | microsoft-cn | 0/828 | 0/189 | disjoint |
-| ai-!cn | microsoft | 17/828 | 12/511 | partial-overlap |
-| ai-!cn | download | 10/828 | 9/1981 | partial-overlap |
-| ai-!cn | streaming | 0/828 | 0/348 | disjoint |
-| ai-!cn | geolocation-!cn | 61/828 | 16/21839 | partial-overlap |
-| ai-!cn | geolocation-cn | 0/828 | 0/13469 | disjoint |
+| ai-!cn | apple-cn | 0/1073 | 0/302 | disjoint |
+| ai-!cn | apple-cdn | 0/1073 | 0/160 | disjoint |
+| ai-!cn | apple | 0/1073 | 0/1360 | disjoint |
+| ai-!cn | microsoft-cdn | 0/1073 | 0/53 | disjoint |
+| ai-!cn | microsoft-cn | 0/1073 | 0/189 | disjoint |
+| ai-!cn | microsoft | 17/1073 | 12/511 | partial-overlap |
+| ai-!cn | download | 10/1073 | 9/1981 | partial-overlap |
+| ai-!cn | streaming | 0/1073 | 0/348 | disjoint |
+| ai-!cn | geolocation-!cn | 61/1073 | 16/21839 | partial-overlap |
+| ai-!cn | geolocation-cn | 0/1073 | 0/13469 | disjoint |
 | apple-cn | apple-cdn | 209/302 | 158/160 | partial-overlap |
 | apple-cn | apple | 236/302 | 13/1360 | partial-overlap |
 | apple-cn | microsoft-cdn | 0/302 | 0/53 | disjoint |
