@@ -74,8 +74,8 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
       toBool = (v) => v === true || v == 1,
       proxyRegex = new RegExp(FINAL),
       directRegex = new RegExp(CN),
-      DOBJ = { hosts: new Set([]), ips: new Set([]) },
-      POBJ = { hosts: new Set([]), ips: new Set([]) },
+      DOBJ = { hosts: new Set([]), ips: new Set([]), ips6: new Set([]) },
+      POBJ = { hosts: new Set([]), ips: new Set([]), ips6: new Set([]) },
       CACHE_KEY = "Rule-Cidr-Cache",
       CACHE_TTL = 90 * 24 * 60 * 60 * 1000;
 
@@ -109,8 +109,13 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
     CNIP && (rule_direct_cidr = await CidrRules([...DOBJ.ips]));
     FINALIP && (rule_proxy_cidr = await CidrRules([...POBJ.ips]));
 
-    let { rules: rules_direct, count: count_direct } = processRules(new Set([...f_d, ...rule_direct_cidr, ...DOBJ.hosts]), true);
-    let { rules: rules_proxy, count: count_proxy } = processRules(new Set([...f_p, ...rule_proxy_cidr, ...POBJ.hosts]));
+    let rule_direct_cidr6 = [];
+    let rule_proxy_cidr6 = [];
+    CNIP && (rule_direct_cidr6 = await CidrRules([...DOBJ.ips6], true));
+    FINALIP && (rule_proxy_cidr6 = await CidrRules([...POBJ.ips6], true));
+
+    let { rules: rules_direct, count: count_direct } = processRules(new Set([...f_d, ...rule_direct_cidr, ...rule_direct_cidr6, ...DOBJ.hosts]), true);
+    let { rules: rules_proxy, count: count_proxy } = processRules(new Set([...f_p, ...rule_proxy_cidr, ...rule_proxy_cidr6, ...POBJ.hosts]));
 
     rules_direct = `# 手动规则: 以下规则优先级最高 不参与规则数量统计\n${f_d_o.join("\n")}\n\n# 更新时间: ${today}\n# 规则数量：当前共 ${count_direct || 0} 条规则\n\n` + rules_direct;
     rules_proxy = `# 手动规则: 以下规则优先级最高 不参与规则数量统计\n${f_p_o.join("\n")}\n\n# 更新时间: ${today}\n# 规则数量：当前共 ${count_proxy || 0} 条规则\n\n` + rules_proxy;
@@ -140,13 +145,17 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
       if (proxyRegex.test(P)) {
         if (isIPv4(H)) {
           if (FINALIP) POBJ.ips.add(H);
-        } else if (FINALHOST && !isIPv6(H)) {
+        } else if (isIPv6(H)) {
+          if (FINALIP) POBJ.ips6.add(H);
+        } else if (FINALHOST) {
           POBJ.hosts.add(`DOMAIN-SUFFIX,${H}`);
         }
       } else if (directRegex.test(P)) {
         if (isIPv4(H)) {
           if (CNIP) DOBJ.ips.add(H);
-        } else if (CNHOST && !isIPv6(H)) {
+        } else if (isIPv6(H)) {
+          if (CNIP) DOBJ.ips6.add(H);
+        } else if (CNHOST) {
           DOBJ.hosts.add(`DOMAIN-SUFFIX,${H}`);
         }
       }
@@ -211,6 +220,7 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
       let isdp = is_cn ? CN : FINAL;
       const other_set = new Set([]);
       const ipcidr_set = new Set([]);
+      const ipcidr6_set = new Set([]);
       const direct_set = new Set([]);
 
       let rule_split = [];
@@ -230,6 +240,8 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
           handleDomainSuffix(domain, is_cn);
         } else if (type === "IP-CIDR") {
           ipcidr_set.add(type + "," + domain);
+        } else if (type === "IP-CIDR6") {
+          ipcidr6_set.add(type + "," + domain);
         } else other_set.add(type + "," + domain);
       });
 
@@ -314,7 +326,7 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
         direct_set.add("DOMAIN-SUFFIX," + i);
       }
 
-      const rules_direct = [...direct_set, ...other_set, ...dedupeCIDRs([...ipcidr_set])].sort();
+      const rules_direct = [...direct_set, ...other_set, ...dedupeCIDRs([...ipcidr_set]), ...dedupeCIDR6s([...ipcidr6_set])].sort();
       const logadd = diffSet(rules_direct, is_cn ? f_d : f_p);
       logadd.length > 0 && (addrule += `\n${isdp}++\n${logadd.join("\n")}\n`);
       return { rules: rules_direct.join("\n"), count: rules_direct.length };
@@ -337,10 +349,11 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
       return new Promise((resolve) => setTimeout(resolve, ms));
     }
 
-    async function CidrRules(ipList) {
+    async function CidrRules(ipList, isV6 = false) {
       if (!ipList || ipList.length === 0) return [];
       let timets = ipList.length > 1000 ? 200 : 30;
       const cidrRuleSet = new Set([]);
+      const rulePrefix = isV6 ? "IP-CIDR6," : "IP-CIDR,";
       const maxConcurrency = 6;
       let activePromises = 0;
       const queue = [...ipList];
@@ -353,9 +366,10 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
           let matched = false;
           if (cidrCache.length > 0) {
             for (const _cidr of cidrCache) {
+              if (isV6 !== _cidr.includes(":")) continue;
               if (ipInCidr(ip, _cidr)) {
                 matched = true;
-                cidrRuleSet.add("IP-CIDR," + _cidr);
+                cidrRuleSet.add(rulePrefix + _cidr);
                 state.cidr_cache++;
                 // console.log("缓存命中: " + state.cidr_cache);
                 break;
@@ -365,12 +379,12 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
           if (!matched) {
             console.log("查询请求: " + ip);
             await sleep(Math.floor(Math.random() * timets) + 10);
-            const cidr = await WhoisCidr(ip);
+            const cidr = await WhoisCidr(ip, isV6);
             if (cidr.length > 0) {
               state.cidr_get++;
               console.log("收到: " + state.cidr_get + ": " + cidr.join("  "));
               for (const i of cidr) {
-                cidrRuleSet.add("IP-CIDR," + i);
+                cidrRuleSet.add(rulePrefix + i);
                 SaveCache(i);
               }
             } else {
@@ -455,9 +469,14 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
       return [];
     }
 
-    async function WhoisCidr(ip) {
+    async function WhoisCidr(ip, isV6 = false) {
       const datas = await fetchAndParse(`https://stat.ripe.net/data/prefix-overview/data.json?resource=${ip}`);
       let cidr = datas?.data?.resource ? datas.data.resource : "";
+      if (isV6) {
+        const cidrArray = (cidr.match(/[0-9a-fA-F:]+\/\d{1,3}/g) || []).map((c) => clampV6Cidr(c, ip));
+        if (cidrArray.length > 0) return cidrArray;
+        return [];
+      }
       const cidrArray = cidr.match(/\d{1,3}(?:\.\d{1,3}){3}\/\d{1,2}/g) || [];
       if (cidrArray) return cidrArray;
 
@@ -500,11 +519,79 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
     }
 
     function ipInCidr(ip, cidr) {
+      if (cidr.includes(":")) return ipInCidr6(ip, cidr);
       const [cidrIp, maskBits] = cidr.split("/");
       const mask = (~0 << (32 - maskBits)) >>> 0;
       const ipInt = ipToInt(ip);
       const cidrIpInt = ipToInt(cidrIp);
       return (ipInt & mask) === (cidrIpInt & mask);
+    }
+
+    // --- IPv6 helpers (added 2026-12-09; v4 paths untouched) ---
+    function ipv6ToBigInt(ip) {
+      const [head, tail] = ip.split("::");
+      const headParts = head ? head.split(":").filter(Boolean) : [];
+      const tailParts = tail ? tail.split(":").filter(Boolean) : [];
+      const missing = 8 - headParts.length - tailParts.length;
+      const parts = [...headParts, ...Array(ip.includes("::") ? missing : 0).fill("0"), ...tailParts];
+      return parts.reduce((acc, p) => (acc << 16n) + BigInt(parseInt(p, 16)), 0n);
+    }
+
+    function bigIntToIpv6(n) {
+      const groups = [];
+      for (let i = 7; i >= 0; i--) groups.push(((n >> BigInt(i * 16)) & 0xffffn).toString(16));
+      // compress the longest run of "0" groups (>=2)
+      let bestStart = -1, bestLen = 0, curStart = -1, curLen = 0;
+      for (let i = 0; i < 8; i++) {
+        if (groups[i] === "0") { if (curStart < 0) { curStart = i; curLen = 1; } else curLen++; if (curLen > bestLen) { bestLen = curLen; bestStart = curStart; } }
+        else { curStart = -1; curLen = 0; }
+      }
+      if (bestLen < 2) return groups.join(":");
+      const left = groups.slice(0, bestStart).join(":");
+      const right = groups.slice(bestStart + bestLen).join(":");
+      return (left ? left : "") + "::" + (right ? right : "");
+    }
+
+    // Announced prefix wider than /64 -> keep only the /64 holding this address.
+    function clampV6Cidr(cidr, ip) {
+      const [net, prefixStr] = cidr.split("/");
+      const prefix = parseInt(prefixStr, 10);
+      if (Number.isNaN(prefix) || prefix >= 64) return cidr;
+      const masked = (ipv6ToBigInt(ip) >> 64n) << 64n;
+      return bigIntToIpv6(masked) + "/64";
+    }
+
+    function ipInCidr6(ip, cidr) {
+      const [cidrIp, maskBits] = cidr.split("/");
+      const prefix = parseInt(maskBits, 10);
+      const shift = BigInt(128 - prefix);
+      return (ipv6ToBigInt(ip) >> shift) === (ipv6ToBigInt(cidrIp) >> shift);
+    }
+
+    function parseCIDR6(cidrStr) {
+      const match = cidrStr.match(/IP-CIDR6,([0-9a-fA-F:]+)\/(\d+)/);
+      if (!match) return null;
+      const [_, ip, prefixLength] = match;
+      const prefix = parseInt(prefixLength, 10);
+      const start = (ipv6ToBigInt(ip) >> BigInt(128 - prefix)) << BigInt(128 - prefix);
+      const end = start + (1n << BigInt(128 - prefix)) - 1n;
+      return { raw: cidrStr, start, end, prefix };
+    }
+
+    function dedupeCIDR6s(rawList) {
+      const cidrs = rawList.map(parseCIDR6).filter(Boolean);
+      const excluded = new Set([]);
+      for (let i = 0; i < cidrs.length; i++) {
+        for (let j = 0; j < cidrs.length; j++) {
+          if (i !== j && cidrs[i].start >= cidrs[j].start && cidrs[i].end <= cidrs[j].end) {
+            excluded.add(cidrs[i].raw);
+            break;
+          }
+        }
+      }
+      const result = rawList.filter((item) => !excluded.has(item));
+      excluded.size > 0 && console.log("\n去除的 CIDR6: \n" + [...excluded].join("\n") + "\n");
+      return result;
     }
 
     function parseCIDR(cidrStr) {
