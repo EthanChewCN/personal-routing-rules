@@ -13,3 +13,8 @@
 3. 确认新模块生效后，删掉旧的 Keywos 模块，避免两个模块同时拦截同一请求。
 
 快捷指令「Surge 生成规则」与 Mac 上的 `findrule-mac.sh`、21:00 定时任务均不用改动。
+
+## 快捷指令备份（2026-12-09 存档）
+
+- 本人名下分享链接（重装入口）：https://www.icloud.com/shortcuts/53b3ded97df4426c8c5cf48a65ab6f53 （分享标题显示为「Surge 生成规则 2」）
+- 上游原分享链接（Keywos，可能随其撤分享而失效）：https://www.icloud.com/shortcuts/271eaa8b65f14a1cb401fde8e1e4653d
