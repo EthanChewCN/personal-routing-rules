@@ -439,7 +439,7 @@ FINAL, FINALUS, dns-failed // 需要节点名 包含 关键字 可以用 substor
       return new Promise((resolve, reject) => {
         const timer = setTimeout(() => {
           reject(new Error("请求超时"));
-        }, 1300);
+        }, 5000);
         $httpClient.get(url, (error, response, data) => {
           clearTimeout(timer);
           if (error) {
