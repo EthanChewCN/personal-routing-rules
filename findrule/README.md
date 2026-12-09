@@ -3,7 +3,7 @@
 原作者 Keywos 的仓库已于 2026-12 删除。为使 Chew 的 D.txt / P.txt 收割链不再依赖上游，在此自托管：
 
 - `surge_findrule.js` — 转换/去重/合并的核心脚本，与 Keywos 上游原版**逐字节一致**（20,631 字节）。2026-11-26 存档时已用真实统计数据在 Node 下全链实跑验证；2026-12-09 推送前再次复跑通过。
-- `Surge_FindRule.sgmodule` — 模块文件，script-path 指向本仓库的上述脚本；参数已按现用值预填（CN=CNN、FINAL=🇨🇳、COUNT=1、CNIP/CNHOST/FINALIP/FINALHOST 均为 1）。脚本行另加了 `max-size=5242880`，保证整月统计 CSV + 两份规则文件的请求体不被截断。
+- `Surge_FindRule.sgmodule` — 模块文件，按原模块截图逐段复刻：[URL Rewrite] 两条（shortcuts 路径 302 跳转已改为本人名下链接、裸域 reject）、[MITM] 追加 surgetool.com（拦截 HTTPS 必需）、[Script] 一行（pattern、requires-body=1、timeout=100 与原版一致，script-path 改指本仓库脚本）；参数已按现用值预填（CN=CNN、FINAL=🇨🇳、COUNT=1、CNIP/CNHOST/FINALIP/FINALHOST 均为 1）。
 
 ## 换装步骤（iOS 与 Mac 各做一次）
 

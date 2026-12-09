@@ -1,9 +1,16 @@
-#!name=FindRule（自托管）
-#!desc=与「Surge 生成规则」快捷指令配套：拦截其发往 surgetool.com/findrule 的 POST，把 Surge 统计 CSV 转换、去重、合并成 D.txt 与 P.txt。\n\n原作者 Keywos 的仓库已于 2026-12 删除，此为自托管存档版：脚本 surge_findrule.js 与上游原版逐字节一致，改由本仓库托管；参数已按现用值预填，装上即用。\n\n前提：MitM 开启且证书已信任，快捷指令的流量实际经过 Surge。
+#!name=Surge FindRule（自托管）
+#!desc=surgetool.com/shortcuts/findrule\n需要从 Surge 统计里导出到此捷径\n\n原作者 Keywos 的仓库（Keywos/rule）已于 2026-12 删除，此为自托管存档版：脚本 surge_findrule.js 与上游原版逐字节一致，改由本仓库托管；URL Rewrite、MITM、Script 三段与原模块保持一致，参数已按现用值预填。
 #!category=工具
 
 #!arguments=CN:CNN, FINAL:🇨🇳, COUNT:1, CNIP:1, CNHOST:1, FINALIP:1, FINALHOST:1
 #!arguments-desc=[参数说明]\n\n ├ [CN] 判直连的策略名正则，命中的记录进 D.txt，现用 CNN\n ├ [FINAL] 判代理的策略名正则，命中的记录进 P.txt，现用 🇨🇳\n ├ [COUNT] 过滤阈值：请求次数 > COUNT 才生成规则，现用 1\n ├ [CNIP] 直连侧生成 IP 规则（需查 Whois），1 开 / 0 关\n ├ [CNHOST] 直连侧生成域名规则，1 开 / 0 关\n ├ [FINALIP] 代理侧生成 IP 规则（需查 Whois），1 开 / 0 关\n └ [FINALHOST] 代理侧生成域名规则，1 开 / 0 关
 
+[URL Rewrite]
+^https?:\/\/surgetool\.com\/shortcuts\/findrule https://www.icloud.com/shortcuts/6bfd8c3ff0504503999a2e5595403155 302
+^https?:\/\/surgetool\.com\/?$ - reject
+
+[MITM]
+hostname = %APPEND% surgetool.com
+
 [Script]
-Surge 生成规则 = type=http-request, pattern=^https:\\/\\/surgetool\\.com\\/findrule, requires-body=1, max-size=5242880, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/findrule/surge_findrule.js, argument="{\"CN\":\"{{{CN}}}\",\"FINAL\":\"{{{FINAL}}}\",\"COUNT\":\"{{{COUNT}}}\",\"CNIP\":\"{{{CNIP}}}\",\"CNHOST\":\"{{{CNHOST}}}\",\"FINALIP\":\"{{{FINALIP}}}\",\"FINALHOST\":\"{{{FINALHOST}}}\""
+FindRule = type=http-request, pattern=^https?:\/\/surgetool\.com\/findrule, requires-body=1, timeout=100, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/findrule/surge_findrule.js, argument="{"CN":"{{{CN}}}","FINAL":"{{{FINAL}}}","COUNT":"{{{COUNT}}}","CNIP":"{{{CNIP}}}","CNHOST":"{{{CNHOST}}}","FINALIP":"{{{FINALIP}}}","FINALHOST":"{{{FINALHOST}}}"}"
