@@ -2,7 +2,7 @@ name: build-rules
 
 on:
   schedule:
-    - cron: '0 22 * * *'  # Daily 06:00 Asia/Singapore
+    - cron: '0 22 * * *'  # Daily 06:00 Asia/Singapore, re-registered 2026-12-09
   workflow_dispatch:
 
 permissions:
