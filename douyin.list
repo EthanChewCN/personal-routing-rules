@@ -1,6 +1,6 @@
 # douyin — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/douyin (MIT)
-# Built: 2026-12-08
+# Built: 2026-12-09
 # Entries: 71 (DOMAIN-SUFFIX: 71)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,activity-wbsj.com

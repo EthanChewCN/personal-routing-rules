@@ -1,6 +1,6 @@
 # Pairwise relationships between the 16 sets
 
-Computed from the actual output files on 2026-12-08. Two entries count as intersecting when they are identical, when one domain is covered by the other's DOMAIN-SUFFIX, or when two IP networks overlap. `A→B` = entries of A that intersect B.
+Computed from the actual output files on 2026-12-09. Two entries count as intersecting when they are identical, when one domain is covered by the other's DOMAIN-SUFFIX, or when two IP networks overlap. `A→B` = entries of A that intersect B.
 
 | Set A | Set B | A→B | B→A | Class |
 |---|---|---|---|---|
@@ -15,7 +15,7 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | lan | microsoft-cdn | 0/160 | 0/53 | disjoint |
 | lan | microsoft-cn | 0/160 | 0/189 | disjoint |
 | lan | microsoft | 0/160 | 0/511 | disjoint |
-| lan | download | 0/160 | 0/1981 | disjoint |
+| lan | download | 0/160 | 0/1982 | disjoint |
 | lan | streaming | 0/160 | 0/348 | disjoint |
 | lan | geolocation-!cn | 4/160 | 4/21839 | partial-overlap |
 | lan | geolocation-cn | 7/160 | 3/13469 | partial-overlap |
@@ -29,7 +29,7 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | douyin | microsoft-cdn | 0/71 | 0/53 | disjoint |
 | douyin | microsoft-cn | 0/71 | 0/189 | disjoint |
 | douyin | microsoft | 0/71 | 0/511 | disjoint |
-| douyin | download | 0/71 | 0/1981 | disjoint |
+| douyin | download | 0/71 | 0/1982 | disjoint |
 | douyin | streaming | 0/71 | 0/348 | disjoint |
 | douyin | geolocation-!cn | 0/71 | 0/21839 | disjoint |
 | douyin | geolocation-cn | 0/71 | 0/13469 | disjoint |
@@ -42,7 +42,7 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | crypto | microsoft-cdn | 0/247 | 0/53 | disjoint |
 | crypto | microsoft-cn | 0/247 | 0/189 | disjoint |
 | crypto | microsoft | 1/247 | 1/511 | partial-overlap |
-| crypto | download | 1/247 | 1/1981 | partial-overlap |
+| crypto | download | 1/247 | 1/1982 | partial-overlap |
 | crypto | streaming | 0/247 | 0/348 | disjoint |
 | crypto | geolocation-!cn | 5/247 | 3/21839 | partial-overlap |
 | crypto | geolocation-cn | 0/247 | 0/13469 | disjoint |
@@ -54,7 +54,7 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | tiktok | microsoft-cdn | 0/39 | 0/53 | disjoint |
 | tiktok | microsoft-cn | 0/39 | 0/189 | disjoint |
 | tiktok | microsoft | 0/39 | 0/511 | disjoint |
-| tiktok | download | 0/39 | 0/1981 | disjoint |
+| tiktok | download | 0/39 | 0/1982 | disjoint |
 | tiktok | streaming | 0/39 | 0/348 | disjoint |
 | tiktok | geolocation-!cn | 6/39 | 3/21839 | partial-overlap |
 | tiktok | geolocation-cn | 0/39 | 0/13469 | disjoint |
@@ -65,7 +65,7 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | cdn | microsoft-cdn | 2/4789 | 2/53 | partial-overlap |
 | cdn | microsoft-cn | 5/4789 | 5/189 | partial-overlap |
 | cdn | microsoft | 113/4789 | 58/511 | partial-overlap |
-| cdn | download | 21/4789 | 26/1981 | partial-overlap |
+| cdn | download | 21/4789 | 26/1982 | partial-overlap |
 | cdn | streaming | 61/4789 | 48/348 | partial-overlap |
 | cdn | geolocation-!cn | 1049/4789 | 515/21839 | partial-overlap |
 | cdn | geolocation-cn | 16/4789 | 9/13469 | partial-overlap |
@@ -75,7 +75,7 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | ai-!cn | microsoft-cdn | 0/1073 | 0/53 | disjoint |
 | ai-!cn | microsoft-cn | 0/1073 | 0/189 | disjoint |
 | ai-!cn | microsoft | 17/1073 | 12/511 | partial-overlap |
-| ai-!cn | download | 10/1073 | 9/1981 | partial-overlap |
+| ai-!cn | download | 10/1073 | 9/1982 | partial-overlap |
 | ai-!cn | streaming | 0/1073 | 0/348 | disjoint |
 | ai-!cn | geolocation-!cn | 61/1073 | 16/21839 | partial-overlap |
 | ai-!cn | geolocation-cn | 0/1073 | 0/13469 | disjoint |
@@ -84,7 +84,7 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | apple-cn | microsoft-cdn | 0/302 | 0/53 | disjoint |
 | apple-cn | microsoft-cn | 0/302 | 0/189 | disjoint |
 | apple-cn | microsoft | 0/302 | 0/511 | disjoint |
-| apple-cn | download | 0/302 | 0/1981 | disjoint |
+| apple-cn | download | 0/302 | 0/1982 | disjoint |
 | apple-cn | streaming | 2/302 | 2/348 | partial-overlap |
 | apple-cn | geolocation-!cn | 45/302 | 2/21839 | partial-overlap |
 | apple-cn | geolocation-cn | 0/302 | 0/13469 | disjoint |
@@ -92,35 +92,35 @@ Computed from the actual output files on 2026-12-08. Two entries count as inters
 | apple-cdn | microsoft-cdn | 1/160 | 1/53 | partial-overlap |
 | apple-cdn | microsoft-cn | 0/160 | 0/189 | disjoint |
 | apple-cdn | microsoft | 0/160 | 0/511 | disjoint |
-| apple-cdn | download | 1/160 | 1/1981 | partial-overlap |
+| apple-cdn | download | 1/160 | 1/1982 | partial-overlap |
 | apple-cdn | streaming | 2/160 | 6/348 | partial-overlap |
 | apple-cdn | geolocation-!cn | 35/160 | 2/21839 | partial-overlap |
 | apple-cdn | geolocation-cn | 0/160 | 0/13469 | disjoint |
 | apple | microsoft-cdn | 0/1360 | 0/53 | disjoint |
 | apple | microsoft-cn | 0/1360 | 0/189 | disjoint |
 | apple | microsoft | 0/1360 | 0/511 | disjoint |
-| apple | download | 2/1360 | 2/1981 | partial-overlap |
+| apple | download | 2/1360 | 2/1982 | partial-overlap |
 | apple | streaming | 2/1360 | 8/348 | partial-overlap |
 | apple | geolocation-!cn | 17/1360 | 5/21839 | partial-overlap |
 | apple | geolocation-cn | 0/1360 | 0/13469 | disjoint |
 | microsoft-cdn | microsoft-cn | 46/53 | 46/189 | partial-overlap |
 | microsoft-cdn | microsoft | 50/53 | 3/511 | partial-overlap |
-| microsoft-cdn | download | 39/53 | 5/1981 | partial-overlap |
+| microsoft-cdn | download | 39/53 | 5/1982 | partial-overlap |
 | microsoft-cdn | streaming | 1/53 | 1/348 | partial-overlap |
 | microsoft-cdn | geolocation-!cn | 0/53 | 0/21839 | disjoint |
 | microsoft-cdn | geolocation-cn | 0/53 | 0/13469 | disjoint |
 | microsoft-cn | microsoft | 59/189 | 7/511 | partial-overlap |
-| microsoft-cn | download | 38/189 | 4/1981 | partial-overlap |
+| microsoft-cn | download | 38/189 | 4/1982 | partial-overlap |
 | microsoft-cn | streaming | 0/189 | 0/348 | disjoint |
 | microsoft-cn | geolocation-!cn | 0/189 | 0/21839 | disjoint |
 | microsoft-cn | geolocation-cn | 0/189 | 0/13469 | disjoint |
-| microsoft | download | 27/511 | 55/1981 | partial-overlap |
+| microsoft | download | 27/511 | 55/1982 | partial-overlap |
 | microsoft | streaming | 0/511 | 0/348 | disjoint |
 | microsoft | geolocation-!cn | 15/511 | 3/21839 | partial-overlap |
 | microsoft | geolocation-cn | 0/511 | 0/13469 | disjoint |
-| download | streaming | 1/1981 | 1/348 | partial-overlap |
-| download | geolocation-!cn | 576/1981 | 145/21839 | partial-overlap |
-| download | geolocation-cn | 17/1981 | 5/13469 | partial-overlap |
+| download | streaming | 1/1982 | 1/348 | partial-overlap |
+| download | geolocation-!cn | 576/1982 | 145/21839 | partial-overlap |
+| download | geolocation-cn | 17/1982 | 5/13469 | partial-overlap |
 | streaming | geolocation-!cn | 39/348 | 23/21839 | partial-overlap |
 | streaming | geolocation-cn | 7/348 | 3/13469 | partial-overlap |
 | geolocation-!cn | geolocation-cn | 86/21839 | 76/13469 | partial-overlap |
