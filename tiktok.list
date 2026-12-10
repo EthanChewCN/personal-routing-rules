@@ -1,6 +1,6 @@
 # tiktok — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/tiktok (MIT)
-# Built: 2026-12-09
+# Built: 2026-12-10
 # Entries: 39 (DOMAIN-SUFFIX: 33, DOMAIN: 6)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,bytedapm.com

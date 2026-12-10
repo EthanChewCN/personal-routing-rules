@@ -6,7 +6,7 @@ file where a dedicated IP set exists upstream. `no-resolve` is never set
 inside the files — add it on the RULE-SET reference line in your profile
 if you want it.
 
-Built 2026-12-09 by `build.py`; regenerated from upstream on each build.
+Built 2026-12-10 by `build.py`; regenerated from upstream on each build.
 
 ## The 16 sets
 

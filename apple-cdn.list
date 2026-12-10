@@ -1,6 +1,6 @@
 # apple-cdn — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/domainset/apple_cdn.conf (AGPL-3.0)
-# Built: 2026-12-09
+# Built: 2026-12-10
 # Entries: 160 (DOMAIN-SUFFIX: 159, DOMAIN: 1)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,a1.mzstatic.com

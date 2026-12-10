@@ -1,7 +1,7 @@
 # geolocation-cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus sets 1-13; IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)
-# Built: 2026-12-09
-# Entries: 13469 (DOMAIN-SUFFIX: 8052, DOMAIN: 14, DOMAIN-WILDCARD: 1, IP-CIDR: 4133, IP-CIDR6: 1269)
+# Built: 2026-12-10
+# Entries: 13468 (DOMAIN-SUFFIX: 8051, DOMAIN: 14, DOMAIN-WILDCARD: 1, IP-CIDR: 4133, IP-CIDR6: 1269)
 # Regexp entries converted to DOMAIN-WILDCARD: 1 — see LOSSES.md
 # Regexp entries implemented as SCRIPT rules: 2 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
@@ -5572,6 +5572,7 @@ DOMAIN-SUFFIX,qingsongchou.com
 DOMAIN-SUFFIX,qingstor.com
 DOMAIN-SUFFIX,qingting.fm
 DOMAIN-SUFFIX,qingtingai.net
+DOMAIN-SUFFIX,qingtingfm.com
 DOMAIN-SUFFIX,qingtingtrip.com
 DOMAIN-SUFFIX,qingzhouip.com
 DOMAIN-SUFFIX,qiniu.com
@@ -5656,8 +5657,6 @@ DOMAIN-SUFFIX,qwdjapp.com
 DOMAIN-SUFFIX,qweather.com
 DOMAIN-SUFFIX,qweather.net
 DOMAIN-SUFFIX,qweatherapi.com
-DOMAIN-SUFFIX,qwen.ai
-DOMAIN-SUFFIX,qwenlm.ai
 DOMAIN-SUFFIX,qwps.cn
 DOMAIN-SUFFIX,qy.net
 DOMAIN-SUFFIX,qyer.com

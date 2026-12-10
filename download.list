@@ -1,6 +1,6 @@
 # download — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/domainset/download.conf + List/non_ip/download.conf (AGPL-3.0)
-# Built: 2026-12-09
+# Built: 2026-12-10
 # Entries: 1982 (DOMAIN-SUFFIX: 536, DOMAIN: 1436, DOMAIN-WILDCARD: 9, URL-REGEX: 1)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1fichier.com
