@@ -1795,6 +1795,9 @@ def main():
     print(f"\nnon-disjoint pairs: {len(non_disjoint)} / {len(rows)}")
     for a, b, cls in non_disjoint:
         print(f"  {a} x {b}: {cls}")
+    if problems:
+        sys.exit(f"error: verification failed with {len(problems)} "
+                 "problem(s); refusing to publish")
 
 
 if __name__ == "__main__":
