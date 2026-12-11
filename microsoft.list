@@ -1,6 +1,6 @@
 # microsoft — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/microsoft (MIT), minus microsoft-cn
-# Built: 2026-12-10
+# Built: 2026-12-11
 # Entries: 511 (DOMAIN-SUFFIX: 494, DOMAIN: 17)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1drv.com
