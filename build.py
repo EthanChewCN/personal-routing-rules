@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import urllib.request
 from collections import Counter, defaultdict
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -1128,6 +1129,33 @@ def reg(name, lines, sources, losses=(), converted=()):
     FINAL[name] = lines
 
 
+def load_douyin_attribution():
+    """Douyin IP-attribution endpoints from SunsetMkt/anti-ip-attribution
+    (rules/抖音.yaml, GPL-3.0), fetched fresh on each build. Only the
+    location-deciding API hosts are proxied; video/image CDN domains are
+    deliberately absent and fall back to geolocation-cn (DIRECT). Entries
+    the upstream marks DIRECT are dropped here for the same reason: this
+    set carries no policy, and those hosts reach DIRECT via geolocation-cn.
+    A fetch failure aborts the build rather than emitting a stale set."""
+    url = ("https://raw.githubusercontent.com/SunsetMkt/"
+           "anti-ip-attribution/main/rules/%E6%8A%96%E9%9F%B3.yaml")
+    with urllib.request.urlopen(url, timeout=30) as r:
+        text = r.read().decode("utf-8")
+    lines = []
+    for raw in text.splitlines():
+        t = raw.strip()
+        if not t.startswith("- DOMAIN"):
+            continue
+        rule = t[2:].split("#", 1)[0].strip()
+        parts = [p.strip() for p in rule.split(",")]
+        if len(parts) < 2 or parts[-1] == "DIRECT":
+            continue
+        lines.append(Line(parts[0], parts[1], ",".join(parts[2:])))
+    if not lines:
+        raise SystemExit("douyin attribution fetch parsed zero rules")
+    return lines
+
+
 def build_sets(geoip):
     # 16: lan = DLC private + geoip PRIVATE. Built first (registration
     # order in FINAL is irrelevant to the output) because the IP tails
@@ -1139,9 +1167,13 @@ def build_sets(geoip):
         "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0)",
         losses16, conv16)
 
-    # 1-3: simple DLC categories
-    for name, cat in (("douyin", "douyin"),
-                      ("crypto", "category-cryptocurrency"),
+    # 1: douyin = IP-attribution endpoints only (see loader above)
+    reg("douyin", cleanup(load_douyin_attribution()),
+        "SunsetMkt/anti-ip-attribution rules/抖音.yaml (GPL-3.0), "
+        "DIRECT-marked entries dropped (they fall back to geolocation-cn)")
+
+    # 2-3: simple DLC categories
+    for name, cat in (("crypto", "category-cryptocurrency"),
                       ("tiktok", "tiktok")):
         lines, losses, conv = convert_entries(expand(cat))
         reg(name, cleanup(lines),
@@ -1411,7 +1443,7 @@ Built {date} by `build.py`; regenerated from upstream on each build.
 | # | File | Contents | Sources |
 |---|---|---|---|
 | 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE` |
-| 2 | douyin.list | Douyin （中国版抖音） domains | DLC `douyin` |
+| 2 | douyin.list | Douyin （中国版抖音） IP-attribution endpoints only — assign to a node in the region to display; CDN/API fall back to geolocation-cn | anti-ip-attribution `rules/抖音.yaml` |
 | 3 | crypto.list | Cryptocurrency exchange domains | DLC `category-cryptocurrency` |
 | 4 | tiktok.list | TikTok domains | DLC `tiktok` |
 | 5 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
