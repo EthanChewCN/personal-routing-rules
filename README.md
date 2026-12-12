@@ -6,14 +6,14 @@ file where a dedicated IP set exists upstream. `no-resolve` is never set
 inside the files — add it on the RULE-SET reference line in your profile
 if you want it.
 
-Built 2026-12-11 by `build.py`; regenerated from upstream on each build.
+Built 2026-12-12 by `build.py`; regenerated from upstream on each build.
 
 ## The 16 sets
 
 | # | File | Contents | Sources |
 |---|---|---|---|
 | 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE` |
-| 2 | douyin.list | Douyin （中国版抖音） domains | DLC `douyin` |
+| 2 | douyin.list | Douyin （中国版抖音） IP-attribution endpoints only — assign to a node in the region to display; CDN/API fall back to geolocation-cn | anti-ip-attribution `rules/抖音.yaml` |
 | 3 | crypto.list | Cryptocurrency exchange domains | DLC `category-cryptocurrency` |
 | 4 | tiktok.list | TikTok domains | DLC `tiktok` |
 | 5 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
@@ -157,6 +157,7 @@ every entry and which route it took.
 - Domain data: [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community) — MIT License.
 - IP data: [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) `geoip.dat` — CC BY-SA 4.0.
 - Sukka lists: [SukkaW/Surge](https://github.com/SukkaW/Surge) via ruleset.skk.moe — AGPL-3.0.
+- Douyin IP-attribution endpoints in `douyin`: [SunsetMkt/anti-ip-attribution](https://github.com/SunsetMkt/anti-ip-attribution) `rules/抖音.yaml` — GPL-3.0. Only the location-deciding API hosts are included; assign `douyin.list` to a node in the region Douyin should display, and its CDN/API domains fall back to `geolocation-cn` (DIRECT). Upstream warns this may not work in the mobile app and could trigger account risk controls.
 - ChatGPT Voice IP list in `ai-!cn`: OpenAI — https://openai.com/chatgpt-voice.json.
 - Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
 - Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).

@@ -4,7 +4,7 @@
 // `regexp:` entries that Surge rule types cannot express, so a
 // SCRIPT rule using this script matches them with full fidelity.
 // Patterns: v2fly/domain-list-community (MIT License).
-// Built: 2026-12-11. Groups: lan: 1, ai-!cn: 1, geolocation-!cn: 158, geolocation-cn: 2.
+// Built: 2026-12-12. Groups: lan: 1, ai-!cn: 1, geolocation-!cn: 158, geolocation-cn: 2.
 //
 // Required wiring in the Surge profile (see README.md):
 //

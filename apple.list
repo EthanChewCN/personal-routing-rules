@@ -1,6 +1,6 @@
 # apple — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/apple (MIT), minus apple-cn
-# Built: 2026-12-11
+# Built: 2026-12-12
 # Entries: 1360 (DOMAIN-SUFFIX: 1354, DOMAIN: 6)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,100beatscheap.com
