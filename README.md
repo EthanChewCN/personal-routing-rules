@@ -8,26 +8,25 @@ if you want it.
 
 Built 2026-12-12 by `build.py`; regenerated from upstream on each build.
 
-## The 16 sets
+## The 15 sets
 
 | # | File | Contents | Sources |
 |---|---|---|---|
 | 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE` |
-| 2 | douyin.list | Douyin （中国版抖音） IP-attribution endpoints only — assign to a node in the region to display; CDN/API fall back to geolocation-cn | anti-ip-attribution `rules/抖音.yaml` |
-| 3 | crypto.list | Cryptocurrency exchange domains | DLC `category-cryptocurrency` |
-| 4 | tiktok.list | TikTok domains | DLC `tiktok` |
-| 5 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
+| 2 | crypto.list | Cryptocurrency exchange / wallet / analytics domains | DLC `category-cryptocurrency` + dler-io/Rules + QuixoticHeart/rule-set |
+| 3 | tiktok.list | TikTok domains | DLC `tiktok` |
+| 4 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
 | 6 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358 |
-| 7 | apple-cn.list | Apple services specific to mainland China | DLC `apple` @cn subset |
-| 8 | apple-cdn.list | Apple CDN domains | Sukka `apple_cdn` |
-| 9 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn |
-| 10 | microsoft-cdn.list | Microsoft CDN domains | Sukka `microsoft_cdn` |
-| 11 | microsoft-cn.list | Microsoft services with mainland-China presence | DLC `microsoft` @cn subset |
-| 12 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
-| 13 | download.list | Download services | Sukka `download` (domainset + non_ip) |
-| 14 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
-| 15 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-13, plus official service IP ranges | DLC `geolocation-!cn` minus 1-13; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
-| 16 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-13 + geoip `CN` |
+| 6 | apple-cn.list | Apple services specific to mainland China | DLC `apple` @cn subset |
+| 7 | apple-cdn.list | Apple CDN domains | Sukka `apple_cdn` |
+| 8 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn |
+| 9 | microsoft-cdn.list | Microsoft CDN domains | Sukka `microsoft_cdn` |
+| 10 | microsoft-cn.list | Microsoft services with mainland-China presence | DLC `microsoft` @cn subset |
+| 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
+| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) |
+| 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
+| 14 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-12, plus official service IP ranges | DLC `geolocation-!cn` minus 1-12; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
+| 15 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-12 + geoip `CN` |
 
 Two sets carry IP tails built from officially published ranges, each
 with geoip `CN` / `PRIVATE` and the ranges of every IP-carrying set
@@ -51,7 +50,7 @@ rules behind it:
   set is carved out of the main set by set difference, the same
   construction Sukka uses for his Apple lists.
 - No entry of `geolocation-!cn` / `geolocation-cn` is identical to, or
-  covered by, any domain entry of sets 1-13: those were all subtracted.
+  covered by, any domain entry of sets 1-12: those were all subtracted.
 - The IP tails of `ai-!cn` and `geolocation-!cn` overlap neither each
   other nor `lan`, `streaming` or the geoip `CN` tail inside
   `geolocation-cn`: the earlier sets' ranges were subtracted with true
@@ -79,7 +78,6 @@ rules behind it:
 
 ```
 RULE-SET,https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/lan.list,<policy>
-RULE-SET,...,douyin.list,<policy>
 RULE-SET,...,crypto.list,<policy>
 RULE-SET,...,tiktok.list,<policy>
 RULE-SET,...,cdn.list,<policy>
@@ -156,8 +154,8 @@ every entry and which route it took.
 
 - Domain data: [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community) — MIT License.
 - IP data: [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) `geoip.dat` — CC BY-SA 4.0.
+- Crypto extras in `crypto`: [dler-io/Rules](https://github.com/dler-io/Rules) and [QuixoticHeart/rule-set](https://github.com/QuixoticHeart/rule-set), fetched per build and unioned with DLC.
 - Sukka lists: [SukkaW/Surge](https://github.com/SukkaW/Surge) via ruleset.skk.moe — AGPL-3.0.
-- Douyin IP-attribution endpoints in `douyin`: [SunsetMkt/anti-ip-attribution](https://github.com/SunsetMkt/anti-ip-attribution) `rules/抖音.yaml` — GPL-3.0. Only the location-deciding API hosts are included; assign `douyin.list` to a node in the region Douyin should display, and its CDN/API domains fall back to `geolocation-cn` (DIRECT). Upstream warns this may not work in the mobile app and could trigger account risk controls.
 - ChatGPT Voice IP list in `ai-!cn`: OpenAI — https://openai.com/chatgpt-voice.json.
 - Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
 - Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).

@@ -1,7 +1,7 @@
 # geolocation-!cn — Surge RULE-SET (personal-routing-rules)
-# Sources: v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-13; IP tail: official service ranges (AS32934 announced prefixes (Meta per its official docs); Amazon CloudFront (ip-ranges.amazonaws.com, service=CLOUDFRONT); Cloudflare (cloudflare.com/ips-v4 + ips-v6); Fastly (api.fastly.com/public-ip-list); Google (gstatic.com/ipranges/goog.json); Telegram (core.telegram.org/resources/cidr.txt)), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges
+# Sources: v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-12; IP tail: official service ranges (AS32934 announced prefixes (Meta per its official docs); Amazon CloudFront (ip-ranges.amazonaws.com, service=CLOUDFRONT); Cloudflare (cloudflare.com/ips-v4 + ips-v6); Fastly (api.fastly.com/public-ip-list); Google (gstatic.com/ipranges/goog.json); Telegram (core.telegram.org/resources/cidr.txt)), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges
 # Built: 2026-12-12
-# Entries: 21839 (DOMAIN-SUFFIX: 21263, DOMAIN: 114, IP-CIDR: 392, IP-CIDR6: 70)
+# Entries: 21835 (DOMAIN-SUFFIX: 21259, DOMAIN: 114, IP-CIDR: 392, IP-CIDR6: 70)
 # Regexp entries implemented as SCRIPT rules: 158 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,01.org
@@ -7270,7 +7270,6 @@ DOMAIN-SUFFIX,fpo.xxx
 DOMAIN-SUFFIX,fptolia.com
 DOMAIN-SUFFIX,fqcebook.com
 DOMAIN-SUFFIX,fracebook.com
-DOMAIN-SUFFIX,fragment.com
 DOMAIN-SUFFIX,fragrancebay.com
 DOMAIN-SUFFIX,framer.com
 DOMAIN-SUFFIX,framer.website
@@ -18103,7 +18102,6 @@ DOMAIN-SUFFIX,tr.com
 DOMAIN-SUFFIX,trace-flow.ru
 DOMAIN-SUFFIX,tracker.gg
 DOMAIN-SUFFIX,tracker.network
-DOMAIN-SUFFIX,tradingview.com
 DOMAIN-SUFFIX,tranny.one
 DOMAIN-SUFFIX,trannygem.com
 DOMAIN-SUFFIX,trannytube.tv
@@ -18113,7 +18111,6 @@ DOMAIN-SUFFIX,transangels.com
 DOMAIN-SUFFIX,transarmuito.com
 DOMAIN-SUFFIX,transcamslive.com
 DOMAIN-SUFFIX,transfer.it
-DOMAIN-SUFFIX,transferwise.com
 DOMAIN-SUFFIX,translatewiki.net
 DOMAIN-SUFFIX,translatewiki.org
 DOMAIN-SUFFIX,transpornsites.com
@@ -19851,7 +19848,6 @@ DOMAIN-SUFFIX,wiremoneytoirelandwithxoomeasierandcheaper.com
 DOMAIN-SUFFIX,wireshark.org
 DOMAIN-SUFFIX,wiresock.net
 DOMAIN-SUFFIX,wise-research.com
-DOMAIN-SUFFIX,wise.com
 DOMAIN-SUFFIX,wish.com
 DOMAIN-SUFFIX,wistia.com
 DOMAIN-SUFFIX,wistia.net

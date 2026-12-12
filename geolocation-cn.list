@@ -1,7 +1,7 @@
 # geolocation-cn — Surge RULE-SET (personal-routing-rules)
-# Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus sets 1-13; IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)
+# Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus sets 1-12; IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)
 # Built: 2026-12-12
-# Entries: 13567 (DOMAIN-SUFFIX: 8121, DOMAIN: 14, DOMAIN-WILDCARD: 1, IP-CIDR: 4139, IP-CIDR6: 1292)
+# Entries: 13568 (DOMAIN-SUFFIX: 8122, DOMAIN: 14, DOMAIN-WILDCARD: 1, IP-CIDR: 4139, IP-CIDR6: 1292)
 # Regexp entries converted to DOMAIN-WILDCARD: 1 — see LOSSES.md
 # Regexp entries implemented as SCRIPT rules: 2 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
@@ -6084,6 +6084,7 @@ DOMAIN-SUFFIX,snodehome.cn
 DOMAIN-SUFFIX,snodehome.com
 DOMAIN-SUFFIX,snowballsecurities.com
 DOMAIN-SUFFIX,snowballtech.com
+DOMAIN-SUFFIX,snssdk.com
 DOMAIN-SUFFIX,snxw.com
 DOMAIN-SUFFIX,so-quick.cn
 DOMAIN-SUFFIX,so.com
