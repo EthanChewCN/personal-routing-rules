@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import urllib.request
 from collections import Counter, defaultdict
 
 BASE = os.path.dirname(os.path.abspath(__file__))
@@ -1130,6 +1131,40 @@ def reg(name, lines, sources, losses=(), converted=()):
 
 
 
+def load_crypto_extra():
+    """Extra crypto domains from two maintained aggregators, fetched fresh
+    on each build and unioned with DLC category-cryptocurrency:
+    dler-io/Rules (Surge Crypto.list) and QuixoticHeart/rule-set
+    (sing-box crypto.json). PROCESS-NAME entries are dropped (this set is
+    domain-only). A fetch failure aborts the build rather than emitting a
+    silently thinner set."""
+    lines = []
+    url = ("https://raw.githubusercontent.com/dler-io/Rules/main/"
+           "Surge/Surge%203/Provider/Crypto.list")
+    with urllib.request.urlopen(url, timeout=30) as r:
+        for raw in r.read().decode("utf-8").splitlines():
+            t = raw.strip()
+            if not t or t.startswith("#"):
+                continue
+            parts = [p.strip() for p in t.split(",")]
+            if len(parts) >= 2 and parts[0].startswith("DOMAIN"):
+                lines.append(Line(parts[0], parts[1], ",".join(parts[2:])))
+    url = ("https://raw.githubusercontent.com/QuixoticHeart/rule-set/"
+           "refs/heads/ruleset/singbox/version4/crypto.json")
+    with urllib.request.urlopen(url, timeout=30) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    for rule in data.get("rules", []):
+        for d in rule.get("domain", []):
+            lines.append(Line("DOMAIN", d))
+        for d in rule.get("domain_suffix", []):
+            lines.append(Line("DOMAIN-SUFFIX", d))
+        for d in rule.get("domain_keyword", []):
+            lines.append(Line("DOMAIN-KEYWORD", d))
+    if not lines:
+        raise SystemExit("crypto extra fetch parsed zero rules")
+    return lines
+
+
 def build_sets(geoip):
     # 16: lan = DLC private + geoip PRIVATE. Built first (registration
     # order in FINAL is irrelevant to the output) because the IP tails
@@ -1141,9 +1176,16 @@ def build_sets(geoip):
         "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0)",
         losses16, conv16)
 
-    # 1-2: simple DLC categories
-    for name, cat in (("crypto", "category-cryptocurrency"),
-                      ("tiktok", "tiktok")):
+    # 1: crypto = DLC category-cryptocurrency union maintained aggregators
+    lines, losses, conv = convert_entries(expand("category-cryptocurrency"))
+    reg("crypto", cleanup(lines + load_crypto_extra()),
+        "v2fly/domain-list-community data/category-cryptocurrency (MIT); "
+        "union dler-io/Rules Surge Crypto.list and "
+        "QuixoticHeart/rule-set crypto.json (fetched per build)",
+        losses, conv)
+
+    # 2: simple DLC categories
+    for name, cat in (("tiktok", "tiktok"),):
         lines, losses, conv = convert_entries(expand(cat))
         reg(name, cleanup(lines),
             f"v2fly/domain-list-community data/{cat} (MIT)", losses, conv)
@@ -1412,7 +1454,7 @@ Built {date} by `build.py`; regenerated from upstream on each build.
 | # | File | Contents | Sources |
 |---|---|---|---|
 | 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE` |
-| 2 | crypto.list | Cryptocurrency exchange domains | DLC `category-cryptocurrency` |
+| 2 | crypto.list | Cryptocurrency exchange / wallet / analytics domains | DLC `category-cryptocurrency` + dler-io/Rules + QuixoticHeart/rule-set |
 | 3 | tiktok.list | TikTok domains | DLC `tiktok` |
 | 4 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
 | 6 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358 |
@@ -1547,6 +1589,7 @@ every entry and which route it took.
 
 - Domain data: [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community) — MIT License.
 - IP data: [Loyalsoldier/v2ray-rules-dat](https://github.com/Loyalsoldier/v2ray-rules-dat) `geoip.dat` — CC BY-SA 4.0.
+- Crypto extras in `crypto`: [dler-io/Rules](https://github.com/dler-io/Rules) and [QuixoticHeart/rule-set](https://github.com/QuixoticHeart/rule-set), fetched per build and unioned with DLC.
 - Sukka lists: [SukkaW/Surge](https://github.com/SukkaW/Surge) via ruleset.skk.moe — AGPL-3.0.
 - ChatGPT Voice IP list in `ai-!cn`: OpenAI — https://openai.com/chatgpt-voice.json.
 - Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
