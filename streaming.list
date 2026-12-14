@@ -1,7 +1,7 @@
 # streaming — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/non_ip/stream.conf + List/ip/stream.conf (AGPL-3.0), minus TikTok domains
-# Built: 2026-12-13
-# Entries: 348 (DOMAIN-SUFFIX: 193, DOMAIN: 60, DOMAIN-KEYWORD: 13, USER-AGENT: 49, PROCESS-NAME: 14, IP-CIDR: 15, IP-CIDR6: 4)
+# Built: 2026-12-14
+# Entries: 351 (DOMAIN-SUFFIX: 196, DOMAIN: 60, DOMAIN-KEYWORD: 13, USER-AGENT: 49, PROCESS-NAME: 14, IP-CIDR: 15, IP-CIDR6: 4)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,4gtv.tv
 DOMAIN-SUFFIX,5itv.tv
@@ -69,6 +69,7 @@ DOMAIN-SUFFIX,fox.com
 DOMAIN-SUFFIX,foxdcg.com
 DOMAIN-SUFFIX,foxplus.com
 DOMAIN-SUFFIX,googlevideo.com
+DOMAIN-SUFFIX,happyon.jp
 DOMAIN-SUFFIX,hayabusa.dev
 DOMAIN-SUFFIX,hayabusa.io
 DOMAIN-SUFFIX,hayabusa.media
@@ -85,7 +86,9 @@ DOMAIN-SUFFIX,hbomax.com
 DOMAIN-SUFFIX,hbomaxcdn.com
 DOMAIN-SUFFIX,hbonow.com
 DOMAIN-SUFFIX,himalaya.com
+DOMAIN-SUFFIX,hjholdings.jp
 DOMAIN-SUFFIX,hulu.com
+DOMAIN-SUFFIX,hulu.jp
 DOMAIN-SUFFIX,hulu.tv
 DOMAIN-SUFFIX,hulu.us
 DOMAIN-SUFFIX,huluim.com
