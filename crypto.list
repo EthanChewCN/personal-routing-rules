@@ -1,6 +1,6 @@
 # crypto — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/category-cryptocurrency (MIT); union dler-io/Rules Surge Crypto.list and QuixoticHeart/rule-set crypto.json (fetched per build)
-# Built: 2026-12-14
+# Built: 2026-12-15
 # Entries: 445 (DOMAIN-SUFFIX: 432, DOMAIN: 9, DOMAIN-KEYWORD: 4)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1inch.io

@@ -4,7 +4,7 @@
 // `regexp:` entries that Surge rule types cannot express, so a
 // SCRIPT rule using this script matches them with full fidelity.
 // Patterns: v2fly/domain-list-community (MIT License).
-// Built: 2026-12-14. Groups: lan: 1, ai-!cn: 1, geolocation-!cn: 158, geolocation-cn: 2.
+// Built: 2026-12-15. Groups: lan: 1, ai-!cn: 1, geolocation-!cn: 157, geolocation-cn: 2.
 //
 // Required wiring in the Surge profile (see README.md):
 //
@@ -183,7 +183,6 @@ var PATTERNS = {
     "(^|\\.)zy[0-9]{4}\\.top$",
     "(^|\\.)zztt[1-6][0-9]\\.com$",
     "(^|\\.)zzz[1-9][0-9]\\.top$",
-    "^(.+\\.)*zh\\.okaapps\\.com$",
     ".+\\.dkr\\.ecr\\.[^\\.]+\\.amazonaws\\.com$",
     "^r+[0-9]+(---|\\.)sn-(2x3|ni5|j5o)\\w{5}\\.xn--ngstr-lra8j\\.com$",
     "^r+[0-9]+(---|\\.)sn-(2x3|ni5|j5o)\\w{5}\\.googlevideo\\.com$",

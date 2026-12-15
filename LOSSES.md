@@ -10,7 +10,7 @@ DLC `regexp:` entries target hostnames; Surge has no host-regexp rule type (URL-
 
 - `regexp:^.+-mihayo\.akamaized\.net$` → `DOMAIN-WILDCARD,?*-mihayo.akamaized.net` (set: geolocation-cn)
 
-## Implemented as SCRIPT rules (in regexp-rules.js) (162)
+## Implemented as SCRIPT rules (in regexp-rules.js) (161)
 
 ### lan (1)
 
@@ -20,7 +20,7 @@ DLC `regexp:` entries target hostnames; Surge has no host-regexp rule type (URL-
 
 - `regexp:^chatgpt-async-webps-prod-\S+-\d+\.webpubsub\.azure\.com$`
 
-### geolocation-!cn (158)
+### geolocation-!cn (157)
 
 - `regexp:(^|\.)13mei[5-7]\.buzz$`
 - `regexp:(^|\.)18j[efg]\.life$`
@@ -170,7 +170,6 @@ DLC `regexp:` entries target hostnames; Surge has no host-regexp rule type (URL-
 - `regexp:.+\.awsdns-cn-[0-9][0-9]\.(biz|com|net|top)$`
 - `regexp:.+\.awsdns-cn-[0-9][a-e0-9]\.cn$`
 - `regexp:.+\.dkr\.ecr\.[^\.]+\.amazonaws\.com$`
-- `regexp:^(.+\.)*zh\.okaapps\.com$`
 - `regexp:^[0-9]+vod-adaptive\.akamaized\.net$`
 - `regexp:^cdn\d-epicgames-\d+\.file\.myqcloud\.com$`
 - `regexp:^chatgpt-async-webps-prod-\S+-\d+\.webpubsub\.azure\.com$`
