@@ -1,7 +1,7 @@
 # cdn — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0)
-# Built: 2026-12-17
-# Entries: 4789 (DOMAIN-SUFFIX: 1234, DOMAIN: 3474, DOMAIN-KEYWORD: 20, DOMAIN-WILDCARD: 61)
+# Built: 2026-12-18
+# Entries: 4788 (DOMAIN-SUFFIX: 1234, DOMAIN: 3473, DOMAIN-KEYWORD: 20, DOMAIN-WILDCARD: 61)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1a-1791.com
 DOMAIN-SUFFIX,1passwordusercontent.ca
@@ -1240,7 +1240,6 @@ DOMAIN-SUFFIX,zpicdn.lol
 DOMAIN,0x0.st
 DOMAIN,3dna.nationbuilder.com
 DOMAIN,4gtvimg2.4gtv.tv
-DOMAIN,7h15.rul353t.1s.m4d3.by.sukk4w.skk.moe
 DOMAIN,a-cdn.anthropic.com
 DOMAIN,a-tiles.locationiq.com
 DOMAIN,a.deviantart.net
