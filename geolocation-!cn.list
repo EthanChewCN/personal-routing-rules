@@ -1,7 +1,7 @@
 # geolocation-!cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-12; IP tail: official service ranges (AS32934 announced prefixes (Meta per its official docs); Amazon CloudFront (ip-ranges.amazonaws.com, service=CLOUDFRONT); Cloudflare (cloudflare.com/ips-v4 + ips-v6); Fastly (api.fastly.com/public-ip-list); Google (gstatic.com/ipranges/goog.json); Telegram (core.telegram.org/resources/cidr.txt)), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges
-# Built: 2026-12-19
-# Entries: 21845 (DOMAIN-SUFFIX: 21269, DOMAIN: 114, IP-CIDR: 392, IP-CIDR6: 70)
+# Built: 2026-12-20
+# Entries: 21852 (DOMAIN-SUFFIX: 21276, DOMAIN: 114, IP-CIDR: 392, IP-CIDR6: 70)
 # Regexp entries implemented as SCRIPT rules: 157 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,01.org
@@ -8289,6 +8289,8 @@ DOMAIN-SUFFIX,gopayments.com
 DOMAIN-SUFFIX,gopivotal.com
 DOMAIN-SUFFIX,gopivotal.net
 DOMAIN-SUFFIX,goporngate.com
+DOMAIN-SUFFIX,goq.co.jp
+DOMAIN-SUFFIX,goqsystem.com
 DOMAIN-SUFFIX,goragay.com
 DOMAIN-SUFFIX,gordonmoore.com
 DOMAIN-SUFFIX,gorin.jp
@@ -16415,6 +16417,7 @@ DOMAIN-SUFFIX,sgspt.buzz
 DOMAIN-SUFFIX,sh-xuxingda.com
 DOMAIN-SUFFIX,sh83.xyz
 DOMAIN-SUFFIX,shadbase.com
+DOMAIN-SUFFIX,shadcn.com
 DOMAIN-SUFFIX,shadowcomplex.com
 DOMAIN-SUFFIX,shadowlaunch.com
 DOMAIN-SUFFIX,shadowslaves.com
@@ -18285,6 +18288,7 @@ DOMAIN-SUFFIX,tunsafe.com
 DOMAIN-SUFFIX,turbo.com
 DOMAIN-SUFFIX,turbogvideos.com
 DOMAIN-SUFFIX,turbopages.org
+DOMAIN-SUFFIX,turborepo.dev
 DOMAIN-SUFFIX,turborepo.org
 DOMAIN-SUFFIX,turbotax.com
 DOMAIN-SUFFIX,turkeyblocks.org
@@ -18596,6 +18600,7 @@ DOMAIN-SUFFIX,uxzw.club
 DOMAIN-SUFFIX,v-av.com
 DOMAIN-SUFFIX,v.gd
 DOMAIN-SUFFIX,v.ps
+DOMAIN-SUFFIX,v0.com
 DOMAIN-SUFFIX,v2ex.com
 DOMAIN-SUFFIX,v2fly.org
 DOMAIN-SUFFIX,v2ph.com
@@ -18756,7 +18761,9 @@ DOMAIN-SUFFIX,veporn.com
 DOMAIN-SUFFIX,vepornhd.club
 DOMAIN-SUFFIX,veporno.net
 DOMAIN-SUFFIX,vercel-dns.com
+DOMAIN-SUFFIX,vercel-insights.com
 DOMAIN-SUFFIX,vercel-status.com
+DOMAIN-SUFFIX,vercel-storage.com
 DOMAIN-SUFFIX,vercel.blog
 DOMAIN-SUFFIX,vercel.com
 DOMAIN-SUFFIX,vercel.events
