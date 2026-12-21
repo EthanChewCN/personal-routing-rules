@@ -1,7 +1,7 @@
 # crypto — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/category-cryptocurrency (MIT); union dler-io/Rules Surge Crypto.list and QuixoticHeart/rule-set crypto.json (fetched per build)
 # Built: 2026-12-21
-# Entries: 444 (DOMAIN-SUFFIX: 431, DOMAIN: 9, DOMAIN-KEYWORD: 4)
+# Entries: 440 (DOMAIN-SUFFIX: 427, DOMAIN: 9, DOMAIN-KEYWORD: 4)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1inch.io
 DOMAIN-SUFFIX,1ml.com
@@ -139,7 +139,6 @@ DOMAIN-SUFFIX,chainbroker.io
 DOMAIN-SUFFIX,chainid.network
 DOMAIN-SUFFIX,chippay.com
 DOMAIN-SUFFIX,clearpool.finance
-DOMAIN-SUFFIX,cloudbet.com
 DOMAIN-SUFFIX,coin.dance
 DOMAIN-SUFFIX,coinalyze.net
 DOMAIN-SUFFIX,coinbase.com
@@ -395,7 +394,6 @@ DOMAIN-SUFFIX,tokenview.com
 DOMAIN-SUFFIX,tradeblock.com
 DOMAIN-SUFFIX,traderjoexyz.com
 DOMAIN-SUFFIX,tradingview.com
-DOMAIN-SUFFIX,transferwise.com
 DOMAIN-SUFFIX,trezor.io
 DOMAIN-SUFFIX,tronlink.org
 DOMAIN-SUFFIX,tronscan.org
@@ -415,12 +413,10 @@ DOMAIN-SUFFIX,watchtheburn.com
 DOMAIN-SUFFIX,wbtc.network
 DOMAIN-SUFFIX,web3modal.org
 DOMAIN-SUFFIX,wintermute.com
-DOMAIN-SUFFIX,wise.com
 DOMAIN-SUFFIX,wisecoin.com
 DOMAIN-SUFFIX,wiseid.com
 DOMAIN-SUFFIX,wisekey.com
 DOMAIN-SUFFIX,wisekey.com.hk
-DOMAIN-SUFFIX,wmtransfer.com
 DOMAIN-SUFFIX,wsot2022.com
 DOMAIN-SUFFIX,wynd.network
 DOMAIN-SUFFIX,wyndlabs.ai
