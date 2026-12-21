@@ -25,7 +25,7 @@ Built 2026-12-21 by `build.py`; regenerated from upstream on each build.
 | 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
 | 12 | download.list | Download services | Sukka `download` (domainset + non_ip) |
 | 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
-| 14 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-12, plus official service IP ranges | DLC `geolocation-!cn` minus 1-12; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
+| 14 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-12, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus 1-12; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus 1-12, IPs under the same tail discipline); Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
 | 15 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-12 + geoip `CN` |
 
 Two sets carry IP tails built from officially published ranges, each
@@ -36,7 +36,11 @@ announced prefixes of Anthropic's AS399358, and
 `geolocation-!cn` appends the service ranges of Telegram, Amazon
 CloudFront, Google, Fastly, Cloudflare and Meta (AS32934 announced
 prefixes — Meta publishes no list of its own; its docs point to the
-ASN, and the prefixes are taken from a public BGP source).
+ASN, and the prefixes are taken from a public BGP source), plus the
+IP ranges of the ACL4SSR `ProxyLite` / `ProxyGFWlist` and dler-io
+`Proxy.yaml` lists under the same discipline (geoip `CN` / `PRIVATE`
+and the ranges of every IP-carrying set above it removed by exact
+CIDR difference).
 
 ## How the sets relate (containment & overlap)
 
@@ -159,3 +163,4 @@ every entry and which route it took.
 - ChatGPT Voice IP list in `ai-!cn`: OpenAI — https://openai.com/chatgpt-voice.json.
 - Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
 - Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).
+- Proxy lists in `geolocation-!cn`: [ACL4SSR/ACL4SSR](https://github.com/ACL4SSR/ACL4SSR) `Clash/ProxyLite.list` + `Clash/ProxyGFWlist.list` and [dler-io/Rules](https://github.com/dler-io/Rules) `Clash/Provider/Proxy.yaml`, fetched per build and unioned with DLC — domains minus sets 1-12 like the DLC base; IPs minus geoip `CN` / `PRIVATE` and the IP ranges of `lan` and sets 1-12 and the service tail, normalised to no `no-resolve`.

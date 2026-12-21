@@ -1165,6 +1165,83 @@ def load_crypto_extra():
     return lines
 
 
+def load_geonotcn_extra(geoip, tail_nets):
+    """Extra geolocation-!cn entries from three maintained proxy lists,
+    fetched fresh on each build and unioned with DLC geolocation-!cn:
+    ACL4SSR/ACL4SSR (Clash ProxyLite.list and ProxyGFWlist.list) and
+    dler-io/Rules (Clash Provider Proxy.yaml). Domains join the DLC base
+    before the minus-sets-1-12 subtraction, so the same convention
+    applies to them; IPs go through the service-tail discipline (minus
+    geoip CN/PRIVATE, minus every IP range carried by lan and sets 1-12,
+    minus the official service tail itself) and are normalised to no
+    `no-resolve`, matching the tail — verify() rejects any no-resolve
+    line. A fetch failure aborts the build rather than emitting a
+    silently thinner set. Requires FINAL['lan'] and FINAL[sets 1-12]
+    to be registered."""
+    def fetch(url):
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return r.read().decode("utf-8").splitlines()
+
+    def parse(lines):
+        doms, nets = [], []
+        for raw in lines:
+            t = raw.strip()
+            if not t or t.startswith("#") or t.startswith("payload"):
+                continue
+            if t.startswith("- "):
+                t = t[2:].strip()
+            parts = [p.strip() for p in t.split(",")]
+            if len(parts) < 2:
+                continue
+            kind, value = parts[0], parts[1]
+            if kind in ("DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD"):
+                # DNS is case-insensitive and every other source in
+                # this build is lowercase; verify() rejects uppercase.
+                doms.append(Line(kind, value.lower(),
+                                 ",".join(parts[2:])))
+            elif kind in ("IP-CIDR", "IP-CIDR6"):
+                try:
+                    nets.append(ipaddress.ip_network(value, strict=False))
+                except ValueError:
+                    ANOMALIES.append(f"unparsable IP range in proxy extra: {raw}")
+        return doms, nets
+
+    srcs = {
+        "ACL4SSR ProxyLite (ACL4SSR/ACL4SSR Clash/ProxyLite.list)":
+            fetch("https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/ProxyLite.list"),
+        "ACL4SSR ProxyGFWlist (ACL4SSR/ACL4SSR Clash/ProxyGFWlist.list)":
+            fetch("https://raw.githubusercontent.com/ACL4SSR/ACL4SSR/master/Clash/ProxyGFWlist.list"),
+        "dler-io Proxy (dler-io/Rules Clash/Provider/Proxy.yaml)":
+            fetch("https://raw.githubusercontent.com/dler-io/Rules/main/Clash/Provider/Proxy.yaml"),
+    }
+    cn_priv = geoip_networks(geoip, "CN") + geoip_networks(geoip, "PRIVATE")
+    above = [ipaddress.ip_network(ln.value)
+             for name in ("lan", "crypto", "tiktok", "cdn", "ai-!cn",
+                          "apple-cdn", "apple", "apple-cn", "microsoft-cdn",
+                          "microsoft-cn", "microsoft", "download",
+                          "streaming")
+             for ln in FINAL[name] if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    above.extend(tail_nets)
+    stages, dom_lines, ip_lines = {}, [], []
+    for label, raw_lines in srcs.items():
+        doms, nets = parse(raw_lines)
+        raw = _collapse(nets)
+        step1 = _collapse(nets_difference(raw, cn_priv))
+        step2 = _collapse(nets_difference(step1, above))
+        stages[label] = (len(raw), len(step1), len(step2))
+        dom_lines.extend(doms)
+        ip_lines.extend(Line("IP-CIDR" if n.version == 4 else "IP-CIDR6",
+                             str(n)) for n in step2)
+    # collapse across sources (ProxyLite and ProxyGFWlist carry the
+    # same IP ranges; without this the set would hold duplicates)
+    ip_lines = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
+                for n in _collapse([ipaddress.ip_network(ln.value)
+                                    for ln in ip_lines])]
+    if not dom_lines and not ip_lines:
+        raise SystemExit("proxy extra fetch parsed zero rules")
+    return dom_lines, ip_lines, stages
+
+
 def build_sets(geoip):
     # 16: lan = DLC private + geoip PRIVATE. Built first (registration
     # order in FINAL is irrelevant to the output) because the IP tails
@@ -1294,15 +1371,27 @@ def build_sets(geoip):
 
     # 14: geolocation-!cn minus union of 1-12, plus an IP tail of
     # officially published service ranges (themselves minus geoip
-    # CN/PRIVATE and minus the lan/streaming/ai-!cn IP ranges).
+    # CN/PRIVATE and minus the lan/streaming/ai-!cn IP ranges), plus
+    # the ACL4SSR/dler-io proxy lists: their domains join the DLC base
+    # before the same minus-sets-1-12 subtraction, and their IPs go
+    # through the same tail discipline as the service ranges.
     lines14, losses14, conv14 = convert_entries(expand("geolocation-!cn"))
-    lines14, rm = subtract(lines14, union13)
-    REPORT["removed"]["geolocation-!cn (minus sets 1-12)"] = rm
     tail14, stages14 = build_service_tail(geoip)
     REPORT["service_ips"] = stages14
-    lines14 = lines14 + tail14
+    extra_domains, extra_ips, extra_stages = load_geonotcn_extra(
+        geoip, [ipaddress.ip_network(ln.value) for ln in tail14
+                if ln.type in ("IP-CIDR", "IP-CIDR6")])
+    REPORT["geonotcn_extra"] = extra_stages
+    lines14 = lines14 + extra_domains
+    lines14, rm = subtract(lines14, union13)
+    REPORT["removed"]["geolocation-!cn (minus sets 1-12)"] = rm
+    lines14 = lines14 + tail14 + extra_ips
     reg("geolocation-!cn", cleanup(lines14),
         "v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-12; "
+        "plus ACL4SSR/ACL4SSR Clash ProxyLite.list + ProxyGFWlist.list and "
+        "dler-io/Rules Clash Provider Proxy.yaml (fetched per build; domains "
+        "minus sets 1-12 like the DLC base; IPs minus geoip CN/PRIVATE and "
+        "the IP ranges of lan and sets 1-12 and the service tail); "
         "IP tail: official service ranges (" +
         "; ".join(sorted(stages14)) +
         "), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges",
@@ -1466,7 +1555,7 @@ Built {date} by `build.py`; regenerated from upstream on each build.
 | 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
 | 12 | download.list | Download services | Sukka `download` (domainset + non_ip) |
 | 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
-| 14 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-12, plus official service IP ranges | DLC `geolocation-!cn` minus 1-12; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
+| 14 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-12, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus 1-12; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus 1-12, IPs under the same tail discipline); Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
 | 15 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-12 + geoip `CN` |
 
 Two sets carry IP tails built from officially published ranges, each
@@ -1477,7 +1566,11 @@ announced prefixes of Anthropic's AS399358, and
 `geolocation-!cn` appends the service ranges of Telegram, Amazon
 CloudFront, Google, Fastly, Cloudflare and Meta (AS32934 announced
 prefixes — Meta publishes no list of its own; its docs point to the
-ASN, and the prefixes are taken from a public BGP source).
+ASN, and the prefixes are taken from a public BGP source), plus the
+IP ranges of the ACL4SSR `ProxyLite` / `ProxyGFWlist` and dler-io
+`Proxy.yaml` lists under the same discipline (geoip `CN` / `PRIVATE`
+and the ranges of every IP-carrying set above it removed by exact
+CIDR difference).
 
 ## How the sets relate (containment & overlap)
 
@@ -1594,6 +1687,7 @@ every entry and which route it took.
 - ChatGPT Voice IP list in `ai-!cn`: OpenAI — https://openai.com/chatgpt-voice.json.
 - Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
 - Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).
+- Proxy lists in `geolocation-!cn`: [ACL4SSR/ACL4SSR](https://github.com/ACL4SSR/ACL4SSR) `Clash/ProxyLite.list` + `Clash/ProxyGFWlist.list` and [dler-io/Rules](https://github.com/dler-io/Rules) `Clash/Provider/Proxy.yaml`, fetched per build and unioned with DLC — domains minus sets 1-12 like the DLC base; IPs minus geoip `CN` / `PRIVATE` and the IP ranges of `lan` and sets 1-12 and the service tail, normalised to no `no-resolve`.
 """
 
 
@@ -1801,6 +1895,10 @@ def main():
     print(f"per-source stage sums: raw {tot[0]}, after CN/PRIVATE {tot[1]}, "
           f"after above-sets {tot[2]}; merged tail in set: "
           f"{n4} IP-CIDR + {n6} IP-CIDR6")
+    print("\n== proxy-list extra (geolocation-!cn) ==")
+    for label, (a, b, c) in REPORT["geonotcn_extra"].items():
+        print(f"{label}: raw {a} -> minus CN/PRIVATE {b} "
+              f"-> minus above-sets + service tail {c}")
     print("\n== AI IP tail (ai-!cn) ==")
     for label, (a, b, c) in REPORT["ai_ips"].items():
         print(f"{label}: raw {a} -> minus CN/PRIVATE {b} -> minus lan {c}")
