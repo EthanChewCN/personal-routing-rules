@@ -1,7 +1,7 @@
 # ai-!cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/category-ai-!cn (MIT); IP tail: OpenAI ChatGPT Voice list (openai.com/chatgpt-voice.json) and Anthropic (Claude), AS399358 announced prefixes, minus geoip CN/PRIVATE and the lan IP ranges
-# Built: 2026-12-20
-# Entries: 1105 (DOMAIN-SUFFIX: 204, DOMAIN: 45, IP-CIDR: 854, IP-CIDR6: 2)
+# Built: 2026-12-21
+# Entries: 1106 (DOMAIN-SUFFIX: 205, DOMAIN: 45, IP-CIDR: 854, IP-CIDR6: 2)
 # Regexp entries implemented as SCRIPT rules: 1 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,agentclientprotocol.com
@@ -120,6 +120,7 @@ DOMAIN-SUFFIX,jules.google
 DOMAIN-SUFFIX,jules.google.com
 DOMAIN-SUFFIX,kimi.ai
 DOMAIN-SUFFIX,kiro.dev
+DOMAIN-SUFFIX,kling.ai
 DOMAIN-SUFFIX,labs.google
 DOMAIN-SUFFIX,labs.google.com
 DOMAIN-SUFFIX,labstailwind.pa.googleapis.com
