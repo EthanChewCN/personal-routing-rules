@@ -1,6 +1,6 @@
 # geolocation-!cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-12; plus ACL4SSR/ACL4SSR Clash ProxyLite.list + ProxyGFWlist.list and dler-io/Rules Clash Provider Proxy.yaml (fetched per build; domains minus sets 1-12 like the DLC base; IPs minus geoip CN/PRIVATE and the IP ranges of lan and sets 1-12 and the service tail); IP tail: official service ranges (AS32934 announced prefixes (Meta per its official docs); Amazon CloudFront (ip-ranges.amazonaws.com, service=CLOUDFRONT); Cloudflare (cloudflare.com/ips-v4 + ips-v6); Fastly (api.fastly.com/public-ip-list); Google (gstatic.com/ipranges/goog.json); Telegram (core.telegram.org/resources/cidr.txt)), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges
-# Built: 2026-12-21
+# Built: 2026-12-22
 # Entries: 25618 (DOMAIN-SUFFIX: 24954, DOMAIN: 104, DOMAIN-KEYWORD: 28, IP-CIDR: 462, IP-CIDR6: 70)
 # Regexp entries implemented as SCRIPT rules: 157 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
