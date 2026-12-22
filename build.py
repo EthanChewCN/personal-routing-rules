@@ -1570,9 +1570,9 @@ def build_sets(geoip):
     # SynlenceRule Global: domains join the DLC base before the
     # minus-service-sets subtraction; IPs go through the same tail
     # discipline as the proxy lists. USER-AGENT / PROCESS-NAME lines
-    # are dropped — the geo aggregates stay domain+IP only, and those
-    # lines would trip the disjointness check against the service
-    # sets' identical entries.
+    # are kept only where no service set already carries them (2026-12-22:
+    # 7 lines); the rest are identical to service-set entries and would
+    # trip the disjointness check.
     syn_global = load_synlence("Global")
     g_doms = [ln for ln in syn_global
               if ln.type in ("DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD",
@@ -1588,16 +1588,27 @@ def build_sets(geoip):
     REPORT["notes"].append(
         f"SynlenceRule Global: {g_raw} IP ranges raw -> {g_s1} after "
         f"minus geoip CN/PRIVATE -> {g_s2} after minus service sets + tail")
-    dropped_ua = sum(1 for ln in syn_global
-                     if ln.type in ("USER-AGENT", "PROCESS-NAME"))
-    if dropped_ua:
-        REPORT["notes"].append(
-            f"SynlenceRule Global: dropped {dropped_ua} USER-AGENT / "
-            "PROCESS-NAME lines (geo aggregates are domain+IP only)")
+    # Keep only the USER-AGENT / PROCESS-NAME lines no service set
+    # already carries (2026-12-22: 7 lines — Duolingo*, PayPal*, Roam*,
+    # TwDramas, WhatsApp*, battleroyale*, hearthstone*). The other 40
+    # are identical to service-set entries and would trip the
+    # disjointness check, so they stay dropped.
+    svc_ua = {(ln.type, ln.value) for n in order13 for ln in FINAL[n]
+              if ln.type in ("USER-AGENT", "PROCESS-NAME")}
+    g_ua = [ln for ln in syn_global
+            if ln.type in ("USER-AGENT", "PROCESS-NAME")
+            and (ln.type, ln.value) not in svc_ua]
+    dropped_ua = (sum(1 for ln in syn_global
+                      if ln.type in ("USER-AGENT", "PROCESS-NAME"))
+                  - len(g_ua))
+    REPORT["notes"].append(
+        f"SynlenceRule Global: kept {len(g_ua)} USER-AGENT / "
+        f"PROCESS-NAME lines no service set carries; dropped "
+        f"{dropped_ua} identical to service-set entries")
     lines14 = lines14 + extra_domains + g_doms
     lines14, rm = subtract(lines14, union13)
     REPORT["removed"]["geolocation-!cn (minus service sets)"] = rm
-    lines14 = lines14 + tail14 + extra_ips + g_ips
+    lines14 = lines14 + tail14 + extra_ips + g_ips + g_ua
     reg("geolocation-!cn", cleanup(lines14),
         "v2fly/domain-list-community data/geolocation-!cn (MIT), minus the service sets; "
         "plus ACL4SSR/ACL4SSR Clash ProxyLite.list + ProxyGFWlist.list and "
@@ -1607,7 +1618,7 @@ def build_sets(geoip):
         "plus SynlenceLab/SynlenceRule Rules/Surge/Global/Global.list "
         "(fetched per build; domains minus the service sets like the DLC "
         "base; IPs under the same tail discipline; USER-AGENT/PROCESS-NAME "
-        "dropped); "
+        "kept only where no service set carries them); "
         "IP tail: official service ranges (" +
         "; ".join(sorted(stages14)) +
         "), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges",
