@@ -1641,12 +1641,24 @@ def build_sets(geoip):
                 c_nets.append(ipaddress.ip_network(ln.value, strict=False))
             except ValueError:
                 ANOMALIES.append(f"unparsable IP range in SynlenceRule China: {ln.raw}")
-    dropped_ua = sum(1 for ln in syn_china
-                     if ln.type in ("USER-AGENT", "PROCESS-NAME"))
-    if dropped_ua:
-        REPORT["notes"].append(
-            f"SynlenceRule China: dropped {dropped_ua} USER-AGENT / "
-            "PROCESS-NAME lines (geo aggregates are domain+IP only)")
+    # USER-AGENT / PROCESS-NAME: keep only the lines no other set
+    # already carries (2026-12-22: 27 lines). The other 4 are
+    # identical to entries elsewhere (MicroMessenger* and WeChat* in
+    # wechat, Microsoft* in microsoft, hearthstone* in geolocation-!cn)
+    # and would trip the disjointness check, so they stay dropped.
+    other_ua = {(ln.type, ln.value)
+                for n in order13 + ["geolocation-!cn"] for ln in FINAL[n]
+                if ln.type in ("USER-AGENT", "PROCESS-NAME")}
+    c_ua = [ln for ln in syn_china
+            if ln.type in ("USER-AGENT", "PROCESS-NAME")
+            and (ln.type, ln.value) not in other_ua]
+    dropped_ua = (sum(1 for ln in syn_china
+                      if ln.type in ("USER-AGENT", "PROCESS-NAME"))
+                  - len(c_ua))
+    REPORT["notes"].append(
+        f"SynlenceRule China: kept {len(c_ua)} USER-AGENT / "
+        f"PROCESS-NAME lines no other set carries; dropped "
+        f"{dropped_ua} identical to other sets' entries")
     lines15 = lines15 + c_doms
     lines15, rm = subtract(lines15, union13)
     REPORT["removed"]["geolocation-cn (minus service sets)"] = rm
@@ -1676,13 +1688,13 @@ def build_sets(geoip):
         f"{len(cn_tail)} after minus service-set IPs; SynlenceRule China "
         f"{len(c_nets)} IP ranges -> {len(c_kept)} kept (after minus "
         "geoip CN, service-set IPs and geolocation-!cn)")
-    lines15 = lines15 + tail_lines
+    lines15 = lines15 + tail_lines + c_ua
     reg("geolocation-cn", cleanup(lines15),
         "v2fly/domain-list-community data/geolocation-cn (MIT), minus the service sets; "
         "plus SynlenceLab/SynlenceRule Rules/Surge/China/China.list "
         "(fetched per build; domains minus the service sets like the DLC "
         "base; IPs minus geoip CN and the service sets' ranges; "
-        "USER-AGENT/PROCESS-NAME dropped); "
+        "USER-AGENT/PROCESS-NAME kept only where no other set carries them); "
         "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN "
         "(CC BY-SA 4.0), minus the service sets' IP ranges",
         losses15, conv15)

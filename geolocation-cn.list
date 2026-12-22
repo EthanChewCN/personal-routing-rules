@@ -1,7 +1,7 @@
 # geolocation-cn — Surge RULE-SET (personal-routing-rules)
-# Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus the service sets; plus SynlenceLab/SynlenceRule Rules/Surge/China/China.list (fetched per build; domains minus the service sets like the DLC base; IPs minus geoip CN and the service sets' ranges; USER-AGENT/PROCESS-NAME dropped); IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0), minus the service sets' IP ranges
+# Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus the service sets; plus SynlenceLab/SynlenceRule Rules/Surge/China/China.list (fetched per build; domains minus the service sets like the DLC base; IPs minus geoip CN and the service sets' ranges; USER-AGENT/PROCESS-NAME kept only where no other set carries them); IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0), minus the service sets' IP ranges
 # Built: 2026-12-22
-# Entries: 116524 (DOMAIN-SUFFIX: 108324, DOMAIN: 6, DOMAIN-KEYWORD: 5, DOMAIN-WILDCARD: 2, URL-REGEX: 3, IP-CIDR: 4514, IP-CIDR6: 3670)
+# Entries: 116551 (DOMAIN-SUFFIX: 108324, DOMAIN: 6, DOMAIN-KEYWORD: 5, DOMAIN-WILDCARD: 2, URL-REGEX: 3, USER-AGENT: 27, IP-CIDR: 4514, IP-CIDR6: 3670)
 # Regexp entries converted to DOMAIN-WILDCARD: 1 — see LOSSES.md
 # Regexp entries implemented as SCRIPT rules: 2 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
@@ -108345,6 +108345,33 @@ DOMAIN-WILDCARD,windows-*.net
 URL-REGEX,^https?://.+-mihayo\.akamaized\.net(?::\d+)?(?:/|$)
 URL-REGEX,^https?://[^/:]*.+\.awsdns-cn-[0-9][0-9]\.(biz|com|net|top)(?::\d+)?(?:/|$)
 URL-REGEX,^https?://[^/:]*.+\.awsdns-cn-[0-9][a-e0-9]\.cn(?::\d+)?(?:/|$)
+USER-AGENT,%E4%B8%AD%E5%9B%BD%E5%B7%A5%E5%95%86%E9%93%B6%E8%A1%8C*
+USER-AGENT,%E4%BA%AC%E4%B8%9C%E5%88%B0%E5%AE%B6*
+USER-AGENT,%E4%BC%81%E4%B8%9A%E5%BE%AE%E4%BF%A1*
+USER-AGENT,%E4%BC%98%E9%85%B7*
+USER-AGENT,%E5%8D%B3%E5%88%BB*
+USER-AGENT,%E7%BD%91%E6%98%93%E4%BA%91%E9%9F%B3%E4%B9%90*
+USER-AGENT,*Vainglory*
+USER-AGENT,AdBlock*
+USER-AGENT,Best%20Trace*
+USER-AGENT,MegaWerewolf*
+USER-AGENT,MicroMessenger%20Client
+USER-AGENT,MicroMessengerClient*
+USER-AGENT,Moke*
+USER-AGENT,NeteaseMusic*
+USER-AGENT,QQ*
+USER-AGENT,RemotePlay*
+USER-AGENT,TIM*
+USER-AGENT,TeamViewer*
+USER-AGENT,WebTorrent*
+USER-AGENT,YYeTs*
+USER-AGENT,arrowio*
+USER-AGENT,balls*
+USER-AGENT,cmb*
+USER-AGENT,cmblife*
+USER-AGENT,eusoft_ting_en_iphone
+USER-AGENT,hide*
+USER-AGENT,ting_en
 IP-CIDR,1.1.8.0/24
 IP-CIDR,1.2.4.0/24
 IP-CIDR,1.8.1.0/24
