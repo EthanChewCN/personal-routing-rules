@@ -4,21 +4,21 @@ Computed from the actual output files on 2026-12-22. Two entries count as inters
 
 | Set A | Set B | A→B | B→A | Class |
 |---|---|---|---|---|
-| lan | crypto | 0/161 | 0/441 | disjoint |
-| lan | tiktok | 0/161 | 0/64 | disjoint |
-| lan | cdn | 0/161 | 0/4902 | disjoint |
-| lan | ai-!cn | 0/161 | 0/1143 | disjoint |
-| lan | apple-cn | 0/161 | 0/304 | disjoint |
-| lan | apple-cdn | 0/161 | 0/159 | disjoint |
-| lan | apple | 0/161 | 0/1569 | disjoint |
-| lan | microsoft-cdn | 0/161 | 0/49 | disjoint |
-| lan | microsoft-cn | 0/161 | 0/189 | disjoint |
-| lan | microsoft | 0/161 | 0/641 | disjoint |
-| lan | download | 0/161 | 0/2025 | disjoint |
-| lan | streaming | 0/161 | 0/2371 | disjoint |
-| lan | wechat | 2/161 | 1/506 | partial-overlap |
-| lan | geolocation-!cn | 5/161 | 5/25318 | partial-overlap |
-| lan | geolocation-cn | 13/161 | 9/116551 | partial-overlap |
+| lan | crypto | 0/160 | 0/441 | disjoint |
+| lan | tiktok | 0/160 | 0/64 | disjoint |
+| lan | cdn | 0/160 | 0/4902 | disjoint |
+| lan | ai-!cn | 0/160 | 0/1143 | disjoint |
+| lan | apple-cn | 0/160 | 0/304 | disjoint |
+| lan | apple-cdn | 0/160 | 0/159 | disjoint |
+| lan | apple | 0/160 | 0/1569 | disjoint |
+| lan | microsoft-cdn | 0/160 | 0/49 | disjoint |
+| lan | microsoft-cn | 0/160 | 0/189 | disjoint |
+| lan | microsoft | 0/160 | 0/641 | disjoint |
+| lan | download | 0/160 | 0/2025 | disjoint |
+| lan | streaming | 0/160 | 0/2371 | disjoint |
+| lan | wechat | 2/160 | 1/506 | partial-overlap |
+| lan | geolocation-!cn | 5/160 | 5/25318 | partial-overlap |
+| lan | geolocation-cn | 13/160 | 9/116551 | partial-overlap |
 | crypto | tiktok | 0/441 | 0/64 | disjoint |
 | crypto | cdn | 34/441 | 45/4902 | partial-overlap |
 | crypto | ai-!cn | 0/441 | 0/1143 | disjoint |

@@ -1368,11 +1368,20 @@ def build_sets(geoip):
     # of ai-!cn and geolocation-!cn subtract lan's IP ranges.
     lines16, losses16, conv16 = convert_entries(expand("private"))
     lines16 = lines16 + cidr_lines(geoip.get("PRIVATE", []))
-    lines16 = lines16 + load_synlence("Lan")
+    # SynlenceRule Lan's single URL-REGEX (single-label-host pattern
+    # ^https?://[a-z]([a-z0-9-]{0,61}...) fails to compile in Surge iOS
+    # 2026-12-22 (NSRegularExpression warning, rule never matches), so
+    # URL-REGEX is dropped from this overlay only. The rule matched only
+    # bare single-label hostnames over plain HTTP; LAN routing for IPs
+    # and domains is unaffected.
+    syn_lan = [ln for ln in load_synlence("Lan") if ln.type != "URL-REGEX"]
+    lines16 = lines16 + syn_lan
     reg("lan", cleanup(lines16),
         "v2fly/domain-list-community data/private (MIT); "
         "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0); "
-        "union SynlenceLab/SynlenceRule Rules/Surge/Lan/Lan.list (fetched per build)",
+        "union SynlenceLab/SynlenceRule Rules/Surge/Lan/Lan.list (fetched per build; "
+        "URL-REGEX dropped — its single-label-host pattern fails to compile "
+        "in Surge iOS, 2026-12-22)",
         losses16, conv16)
 
     # 1: crypto = DLC category-cryptocurrency union maintained aggregators
@@ -2041,6 +2050,13 @@ def verify():
                     problems.append(f"{name}: empty value: {ln.raw}")
             else:
                 problems.append(f"{name}: unknown rule type: {ln.raw}")
+    # lan must never carry a URL-REGEX: SynlenceRule Lan's single-label-host
+    # pattern fails to compile in Surge iOS (2026-12-22). The Lan overlay
+    # drops URL-REGEX in build_sets; this check makes a regression fail the
+    # build instead of shipping a rule Surge rejects.
+    for ln in FINAL["lan"]:
+        if ln.type == "URL-REGEX":
+            problems.append(f"lan: URL-REGEX must not appear here: {ln.raw}")
     # Regexp->wildcard conversions: re-run the analyzer (which includes
     # the sample-agreement proof) and confirm the glob reached the output.
     for name in DISPLAY_ORDER:
