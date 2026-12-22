@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Build 15 Surge RULE-SET files from DLC + Loyalsoldier geoip + Sukka lists.
+"""Build 16 Surge RULE-SET files from DLC + Loyalsoldier geoip + Sukka lists
++ SynlenceRule overlays, plus a dedicated WeChat / WeChat Work set.
 
 Local build only. Outputs to dist/.
 """
@@ -1165,6 +1166,136 @@ def load_crypto_extra():
     return lines
 
 
+SYN_BASE = ("https://raw.githubusercontent.com/SynlenceLab/"
+            "SynlenceRule/main/Rules/Surge")
+
+
+def _apply_ip_discipline(nets, geoip, tail_nets):
+    """Shared IP discipline for geolocation-!cn extras (the ACL4SSR /
+    dler-io proxy lists and SynlenceRule Global): minus geoip CN /
+    PRIVATE, minus every IP range carried by lan and the service sets
+    (including wechat), minus the official service tail. Requires
+    FINAL['lan'] and the service sets to be registered. Returns
+    (ip_lines, n_raw, n_after_cn_priv, n_final)."""
+    cn_priv = geoip_networks(geoip, "CN") + geoip_networks(geoip, "PRIVATE")
+    above = [ipaddress.ip_network(ln.value)
+             for name in ("lan", "crypto", "tiktok", "cdn", "ai-!cn",
+                          "apple-cdn", "apple", "apple-cn", "microsoft-cdn",
+                          "microsoft-cn", "microsoft", "download",
+                          "streaming", "wechat")
+             for ln in FINAL[name] if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    above.extend(tail_nets)
+    raw = _collapse(nets)
+    step1 = _collapse(nets_difference(raw, cn_priv))
+    step2 = _collapse(nets_difference(step1, above))
+    lines = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
+             for n in step2]
+    return lines, len(raw), len(step1), len(step2)
+
+
+def load_synlence(service):
+    """One SynlenceRule Surge .list file (Rules/Surge/<Service>/<Service>.list),
+    fetched fresh on each build. Same line format as Sukka's lists, so
+    parse_sukka_line applies (it strips no-resolve, which verify()
+    rejects). Two kinds are dropped: IP-ASN lines (this pipeline has no
+    IP-ASN rule type — verify() rejects unknown types) and OR-combined
+    lines (a multi-ASN merge, not representable as one Line). Domain
+    values are lowercased (verify() rejects uppercase); USER-AGENT,
+    PROCESS-NAME and URL-REGEX values keep their case. A fetch failure
+    aborts the build rather than emitting a silently thinner set."""
+    url = f"{SYN_BASE}/{service}/{service}.list"
+    with urllib.request.urlopen(url, timeout=30) as r:
+        text = r.read().decode("utf-8")
+    lines, dropped_asn, dropped_or = [], 0, 0
+    for raw in text.splitlines():
+        t = raw.strip()
+        if not t or t.startswith("#"):
+            continue
+        if t.startswith("OR,"):
+            dropped_or += 1
+            continue
+        ln = parse_sukka_line(t)
+        if ln is None or not ln.value:
+            continue
+        if ln.type == "IP-ASN":
+            dropped_asn += 1
+            continue
+        if ln.type in ("DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD",
+                       "DOMAIN-WILDCARD"):
+            ln = Line(ln.type, ln.value.lower(), ln.rest)
+        lines.append(ln)
+    if not lines:
+        raise SystemExit(f"SynlenceRule {service} fetch parsed zero rules")
+    if dropped_asn or dropped_or:
+        REPORT["notes"].append(
+            f"SynlenceRule {service}: dropped {dropped_asn} IP-ASN and "
+            f"{dropped_or} OR lines (not carried by this pipeline)")
+    return lines
+
+
+# WeChat Work (企业微信) entries hand-added to the wechat set, taken from
+# Tencent's official domain/IP list
+# (https://res.mail.qq.com/zh_CN/wework_ip/latest.html, read 2026-12-22).
+# Only what the SynlenceRule WeChat list does not already cover: the
+# *.work.weixin.qq.com / *.weixin.qq.com / qpic.cn / qlogo.cn / wx.qq.com
+# hosts are already under the WeChat set's DOMAIN-SUFFIX entries, so they
+# are not repeated here. The per-carrier single-IP host lists in the
+# official page (image / file-transfer endpoints) are not added — the
+# page itself says those IPs change with operations, and they are
+# individual hosts inside Tencent's server ranges.
+WECHAT_WORK_DOMAINS = [
+    # suffixes for the Work-specific subdomains
+    ("DOMAIN-SUFFIX", "wxwork.qq.com"),
+    ("DOMAIN-SUFFIX", "wework.ftn.qq.com"),
+    ("DOMAIN-SUFFIX", "wxworklive.com"),
+    # single hosts: Work console / docs / drive / mail / meeting
+    ("DOMAIN", "vm.gtimg.cn"),
+    ("DOMAIN", "js.aq.qq.com"),
+    ("DOMAIN", "wx.mail.qq.com"),
+    ("DOMAIN", "rescdn.qqmail.com"),
+    ("DOMAIN", "docs.idqqimg.com"),
+    ("DOMAIN", "pub.idqqimg.com"),
+    ("DOMAIN", "docs.gtimg.com"),
+    ("DOMAIN", "stdl.qq.com"),
+    ("DOMAIN", "s.url.cn"),
+    ("DOMAIN", "merge.report.url.cn"),
+    ("DOMAIN", "tpstelemetry.tencent.com"),
+    ("DOMAIN", "wedoc-import-export-1258344707.cos.ap-guangzhou.myqcloud.com"),
+    ("DOMAIN", "wecom-addon.tencentsuite.com"),
+    ("DOMAIN", "meeting.tencent.com"),
+    ("DOMAIN", "sngapm.qq.com"),
+    ("DOMAIN", "wx.api.wemeet.tencent.com"),
+    ("DOMAIN", "wemeet-data-center-1258344699.cos.ap-guangzhou.myqcloud.com"),
+    ("DOMAIN", "cloud.tim.qq.com"),
+    ("DOMAIN", "long.open.wecall.qq.com"),
+    ("DOMAIN", "short.open.wecall.qq.com"),
+    ("DOMAIN", "tencent-doc.cdn-go.cn"),
+    ("DOMAIN", "cdn-go.cn"),
+    ("DOMAIN", "alloyteam-cdn.cdn-go.cn"),
+    ("DOMAIN", "alloyreport.cdn-go.cn"),
+    # HTTPDNS endpoints (section 3 of the official list)
+    ("IP-CIDR", "182.254.118.119/32"),
+    ("IP-CIDR", "182.254.116.117/32"),
+]
+
+
+def load_wechat_work_voip():
+    """VOIP voice/video data-plane /20 ranges for WeChat Work, read from
+    the committed wechat-work-voip.txt (137 networks, section 17 of
+    Tencent's official list, read 2026-12-22)."""
+    p = os.path.join(BASE, "wechat-work-voip.txt")
+    nets = []
+    with open(p, encoding="utf-8") as f:
+        for raw in f:
+            t = raw.strip()
+            if not t or t.startswith("#"):
+                continue
+            nets.append(t)
+    if not nets:
+        raise SystemExit("wechat-work-voip.txt parsed zero ranges")
+    return nets
+
+
 def load_geonotcn_extra(geoip, tail_nets):
     """Extra geolocation-!cn entries from three maintained proxy lists,
     fetched fresh on each build and unioned with DLC geolocation-!cn:
@@ -1214,24 +1345,13 @@ def load_geonotcn_extra(geoip, tail_nets):
         "dler-io Proxy (dler-io/Rules Clash/Provider/Proxy.yaml)":
             fetch("https://raw.githubusercontent.com/dler-io/Rules/main/Clash/Provider/Proxy.yaml"),
     }
-    cn_priv = geoip_networks(geoip, "CN") + geoip_networks(geoip, "PRIVATE")
-    above = [ipaddress.ip_network(ln.value)
-             for name in ("lan", "crypto", "tiktok", "cdn", "ai-!cn",
-                          "apple-cdn", "apple", "apple-cn", "microsoft-cdn",
-                          "microsoft-cn", "microsoft", "download",
-                          "streaming")
-             for ln in FINAL[name] if ln.type in ("IP-CIDR", "IP-CIDR6")]
-    above.extend(tail_nets)
     stages, dom_lines, ip_lines = {}, [], []
     for label, raw_lines in srcs.items():
         doms, nets = parse(raw_lines)
-        raw = _collapse(nets)
-        step1 = _collapse(nets_difference(raw, cn_priv))
-        step2 = _collapse(nets_difference(step1, above))
-        stages[label] = (len(raw), len(step1), len(step2))
+        extra_ips, r, s1, s2 = _apply_ip_discipline(nets, geoip, tail_nets)
+        stages[label] = (r, s1, s2)
         dom_lines.extend(doms)
-        ip_lines.extend(Line("IP-CIDR" if n.version == 4 else "IP-CIDR6",
-                             str(n)) for n in step2)
+        ip_lines.extend(extra_ips)
     # collapse across sources (ProxyLite and ProxyGFWlist carry the
     # same IP ranges; without this the set would hold duplicates)
     ip_lines = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
@@ -1248,40 +1368,77 @@ def build_sets(geoip):
     # of ai-!cn and geolocation-!cn subtract lan's IP ranges.
     lines16, losses16, conv16 = convert_entries(expand("private"))
     lines16 = lines16 + cidr_lines(geoip.get("PRIVATE", []))
+    lines16 = lines16 + load_synlence("Lan")
     reg("lan", cleanup(lines16),
         "v2fly/domain-list-community data/private (MIT); "
-        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0)",
+        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0); "
+        "union SynlenceLab/SynlenceRule Rules/Surge/Lan/Lan.list (fetched per build)",
         losses16, conv16)
 
     # 1: crypto = DLC category-cryptocurrency union maintained aggregators
     lines, losses, conv = convert_entries(expand("category-cryptocurrency"))
-    reg("crypto", cleanup(lines + load_crypto_extra()),
+    syn_crypto = [ln for ln in load_synlence("Crypto")
+                  if ln.type != "PROCESS-NAME"]
+    reg("crypto", cleanup(lines + load_crypto_extra() + syn_crypto),
         "v2fly/domain-list-community data/category-cryptocurrency (MIT); "
         "union dler-io/Rules Surge Crypto.list and "
-        "QuixoticHeart/rule-set crypto.json (fetched per build)",
+        "QuixoticHeart/rule-set crypto.json (fetched per build); "
+        "union SynlenceLab/SynlenceRule Rules/Surge/Crypto/Crypto.list "
+        "(fetched per build; PROCESS-NAME dropped — this set is domain-only)",
         losses, conv)
 
     # 2: simple DLC categories
     for name, cat in (("tiktok", "tiktok"),):
         lines, losses, conv = convert_entries(expand(cat))
+        lines = lines + load_synlence("TikTok")
         reg(name, cleanup(lines),
-            f"v2fly/domain-list-community data/{cat} (MIT)", losses, conv)
+            f"v2fly/domain-list-community data/{cat} (MIT); union "
+            "SynlenceLab/SynlenceRule Rules/Surge/TikTok/TikTok.list "
+            "(fetched per build)", losses, conv)
 
     # 4: Sukka cdn (domainset + non_ip)
     reg("cdn", cleanup(load_sukka_domainset("domainset_cdn.conf")
-                       + load_sukka("non_ip_cdn.conf")),
-        "Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0)")
+                       + load_sukka("non_ip_cdn.conf")
+                       + load_synlence("Cdn")),
+        "Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0); "
+        "union SynlenceLab/SynlenceRule Rules/Surge/Cdn/Cdn.list (fetched per build)")
 
     # 5: AI !cn domains + OpenAI ChatGPT Voice IP tail
     lines, losses, conv = convert_entries(expand("category-ai-!cn"))
     ai_tail, ai_stages = build_ai_tail(geoip)
     REPORT["ai_ips"] = ai_stages
-    lines = lines + ai_tail
+    syn_ai = load_synlence("AI")
+    # SynlenceRule AI's IP lines go through the same discipline as the
+    # tail (minus geoip CN/PRIVATE and the lan IP ranges); its IP-ASN
+    # line was already dropped by load_synlence.
+    ai_ip_nets = []
+    for ln in syn_ai:
+        if ln.type in ("IP-CIDR", "IP-CIDR6"):
+            try:
+                ai_ip_nets.append(ipaddress.ip_network(ln.value, strict=False))
+            except ValueError:
+                ANOMALIES.append(f"unparsable IP range in SynlenceRule AI: {ln.raw}")
+    cn_priv = geoip_networks(geoip, "CN") + geoip_networks(geoip, "PRIVATE")
+    lan_nets = [ipaddress.ip_network(ln.value) for ln in FINAL["lan"]
+                if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    ai_ip_kept = _collapse(nets_difference(
+        _collapse(nets_difference(_collapse(ai_ip_nets), cn_priv)), lan_nets))
+    syn_ai_ips = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
+                  for n in ai_ip_kept]
+    syn_ai_rest = [ln for ln in syn_ai
+                   if ln.type not in ("IP-CIDR", "IP-CIDR6")]
+    REPORT["notes"].append(
+        f"SynlenceRule AI: {len(ai_ip_nets)} IP ranges -> "
+        f"{len(syn_ai_ips)} after minus geoip CN/PRIVATE and lan")
+    lines = lines + ai_tail + syn_ai_rest + syn_ai_ips
     reg("ai-!cn", cleanup(lines),
         "v2fly/domain-list-community data/category-ai-!cn (MIT); "
         "IP tail: OpenAI ChatGPT Voice list (openai.com/chatgpt-voice.json) "
         "and Anthropic (Claude), AS399358 announced prefixes, "
-        "minus geoip CN/PRIVATE and the lan IP ranges", losses, conv)
+        "minus geoip CN/PRIVATE and the lan IP ranges; "
+        "union SynlenceLab/SynlenceRule Rules/Surge/AI/AI.list "
+        "(fetched per build; IP lines minus geoip CN/PRIVATE and lan "
+        "like the tail)", losses, conv)
 
     # 6: Sukka apple_cdn
     reg("apple-cdn", cleanup(load_sukka_domainset("domainset_apple_cdn.conf")),
@@ -1310,10 +1467,13 @@ def build_sets(geoip):
 
     # 7: apple minus apple-cn
     lines7, losses7, conv7 = convert_entries(apple_all)
+    lines7 = lines7 + load_synlence("Apple")
     lines7, rm = subtract(lines7, lines8)
     REPORT["removed"]["apple (minus apple-cn)"] = rm
     reg("apple", cleanup(lines7),
-        "v2fly/domain-list-community data/apple (MIT), minus apple-cn",
+        "v2fly/domain-list-community data/apple (MIT), minus apple-cn; "
+        "union SynlenceLab/SynlenceRule Rules/Surge/Apple/Apple.list "
+        "(fetched per build, added before the apple-cn subtraction)",
         losses7, conv7)
 
     # 9: Sukka microsoft_cdn verbatim
@@ -1328,19 +1488,25 @@ def build_sets(geoip):
         "v2fly/domain-list-community data/microsoft, @cn attribute subset (MIT)",
         losses10, conv10)
     lines11, losses11, conv11 = convert_entries(ms_all)
+    lines11 = lines11 + load_synlence("Microsoft")
     lines11, rm = subtract(lines11, lines10)
     REPORT["removed"]["microsoft (minus microsoft-cn)"] = rm
     reg("microsoft", cleanup(lines11),
-        "v2fly/domain-list-community data/microsoft (MIT), minus microsoft-cn",
+        "v2fly/domain-list-community data/microsoft (MIT), minus microsoft-cn; "
+        "union SynlenceLab/SynlenceRule Rules/Surge/Microsoft/Microsoft.list "
+        "(fetched per build, added before the microsoft-cn subtraction)",
         losses11, conv11)
 
     # 12: Sukka download (domainset + non_ip)
     reg("download", cleanup(load_sukka_domainset("domainset_download.conf")
-                            + load_sukka("non_ip_download.conf")),
-        "Sukka ruleset.skk.moe List/domainset/download.conf + List/non_ip/download.conf (AGPL-3.0)")
+                            + load_sukka("non_ip_download.conf")
+                            + load_synlence("Download")),
+        "Sukka ruleset.skk.moe List/domainset/download.conf + List/non_ip/download.conf (AGPL-3.0); "
+        "union SynlenceLab/SynlenceRule Rules/Surge/Download/Download.list (fetched per build)")
 
     # 13: Sukka stream (non_ip + ip), minus anything under tiktok's domains
-    stream = load_sukka("non_ip_stream.conf") + load_sukka("ip_stream.conf")
+    stream = load_sukka("non_ip_stream.conf") + load_sukka("ip_stream.conf") \
+        + load_synlence("GlobalMedia")
     tik = FINAL["tiktok"]
     tik_suffixes = {ln.value for ln in tik if ln.type == "DOMAIN-SUFFIX"}
     tik_domains = {ln.value for ln in tik if ln.type == "DOMAIN"}
@@ -1360,51 +1526,154 @@ def build_sets(geoip):
     REPORT["notes"].append("streaming removals: " + ("; ".join(removed13) if removed13 else "none"))
     reg("streaming", cleanup(kept),
         "Sukka ruleset.skk.moe List/non_ip/stream.conf + List/ip/stream.conf (AGPL-3.0), "
-        "minus TikTok domains")
+        "minus TikTok domains; union SynlenceLab/SynlenceRule "
+        "Rules/Surge/GlobalMedia/GlobalMedia.list (fetched per build)")
 
-    # union of domain entries of sets 1-12 (for subtraction from 14/15)
+    # 14: wechat = SynlenceRule WeChat (personal WeChat) + hand-added
+    # WeChat Work entries from Tencent's official list. Placed above
+    # both geolocation aggregates; its entries are subtracted from
+    # both by the union below, like sets 1-12.
+    syn_wechat = load_synlence("WeChat")
+    work_lines = [Line(t, v) for t, v in WECHAT_WORK_DOMAINS]
+    work_lines += [Line("IP-CIDR", n) for n in load_wechat_work_voip()]
+    reg("wechat", cleanup(syn_wechat + work_lines),
+        "SynlenceLab/SynlenceRule Rules/Surge/WeChat/WeChat.list "
+        "(fetched per build; IP-ASN 132203 not carried — this pipeline "
+        "has no IP-ASN rule type); plus hand-added WeChat Work "
+        "(企业微信) entries from Tencent's official domain/IP list "
+        "(res.mail.qq.com/zh_CN/wework_ip/latest.html, read 2026-12-22): "
+        "wxwork.qq.com, wework.ftn.qq.com, wxworklive.com suffixes, "
+        "single hosts, HTTPDNS /32s and the VOIP data-plane /20 ranges")
+
+    # union of domain entries of the service sets (for subtraction
+    # from the two geolocation aggregates below)
     order13 = ["crypto", "tiktok", "cdn", "ai-!cn", "apple-cdn",
                "apple", "apple-cn", "microsoft-cdn", "microsoft-cn",
-               "microsoft", "download", "streaming"]
+               "microsoft", "download", "streaming", "wechat"]
     union13 = [ln for n in order13 for ln in FINAL[n]
                if ln.type.startswith("DOMAIN") or ln.type == "URL-REGEX"]
 
-    # 14: geolocation-!cn minus union of 1-12, plus an IP tail of
+    # 15: geolocation-!cn minus the service sets, plus an IP tail of
     # officially published service ranges (themselves minus geoip
     # CN/PRIVATE and minus the lan/streaming/ai-!cn IP ranges), plus
-    # the ACL4SSR/dler-io proxy lists: their domains join the DLC base
-    # before the same minus-sets-1-12 subtraction, and their IPs go
-    # through the same tail discipline as the service ranges.
+    # the ACL4SSR/dler-io proxy lists and SynlenceRule Global: their
+    # domains join the DLC base before the same minus-service-sets
+    # subtraction, and their IPs go through the same tail discipline
+    # as the service ranges.
     lines14, losses14, conv14 = convert_entries(expand("geolocation-!cn"))
     tail14, stages14 = build_service_tail(geoip)
     REPORT["service_ips"] = stages14
-    extra_domains, extra_ips, extra_stages = load_geonotcn_extra(
-        geoip, [ipaddress.ip_network(ln.value) for ln in tail14
-                if ln.type in ("IP-CIDR", "IP-CIDR6")])
+    tail14_nets = [ipaddress.ip_network(ln.value) for ln in tail14
+                   if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    extra_domains, extra_ips, extra_stages = load_geonotcn_extra(geoip, tail14_nets)
     REPORT["geonotcn_extra"] = extra_stages
-    lines14 = lines14 + extra_domains
+    # SynlenceRule Global: domains join the DLC base before the
+    # minus-service-sets subtraction; IPs go through the same tail
+    # discipline as the proxy lists. USER-AGENT / PROCESS-NAME lines
+    # are dropped — the geo aggregates stay domain+IP only, and those
+    # lines would trip the disjointness check against the service
+    # sets' identical entries.
+    syn_global = load_synlence("Global")
+    g_doms = [ln for ln in syn_global
+              if ln.type in ("DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD",
+                            "DOMAIN-WILDCARD", "URL-REGEX")]
+    g_nets = []
+    for ln in syn_global:
+        if ln.type in ("IP-CIDR", "IP-CIDR6"):
+            try:
+                g_nets.append(ipaddress.ip_network(ln.value, strict=False))
+            except ValueError:
+                ANOMALIES.append(f"unparsable IP range in SynlenceRule Global: {ln.raw}")
+    g_ips, g_raw, g_s1, g_s2 = _apply_ip_discipline(g_nets, geoip, tail14_nets)
+    REPORT["notes"].append(
+        f"SynlenceRule Global: {g_raw} IP ranges raw -> {g_s1} after "
+        f"minus geoip CN/PRIVATE -> {g_s2} after minus service sets + tail")
+    dropped_ua = sum(1 for ln in syn_global
+                     if ln.type in ("USER-AGENT", "PROCESS-NAME"))
+    if dropped_ua:
+        REPORT["notes"].append(
+            f"SynlenceRule Global: dropped {dropped_ua} USER-AGENT / "
+            "PROCESS-NAME lines (geo aggregates are domain+IP only)")
+    lines14 = lines14 + extra_domains + g_doms
     lines14, rm = subtract(lines14, union13)
-    REPORT["removed"]["geolocation-!cn (minus sets 1-12)"] = rm
-    lines14 = lines14 + tail14 + extra_ips
+    REPORT["removed"]["geolocation-!cn (minus service sets)"] = rm
+    lines14 = lines14 + tail14 + extra_ips + g_ips
     reg("geolocation-!cn", cleanup(lines14),
-        "v2fly/domain-list-community data/geolocation-!cn (MIT), minus sets 1-12; "
+        "v2fly/domain-list-community data/geolocation-!cn (MIT), minus the service sets; "
         "plus ACL4SSR/ACL4SSR Clash ProxyLite.list + ProxyGFWlist.list and "
         "dler-io/Rules Clash Provider Proxy.yaml (fetched per build; domains "
-        "minus sets 1-12 like the DLC base; IPs minus geoip CN/PRIVATE and "
-        "the IP ranges of lan and sets 1-12 and the service tail); "
+        "minus the service sets like the DLC base; IPs minus geoip CN/PRIVATE and "
+        "the IP ranges of lan and the service sets and the service tail); "
+        "plus SynlenceLab/SynlenceRule Rules/Surge/Global/Global.list "
+        "(fetched per build; domains minus the service sets like the DLC "
+        "base; IPs under the same tail discipline; USER-AGENT/PROCESS-NAME "
+        "dropped); "
         "IP tail: official service ranges (" +
         "; ".join(sorted(stages14)) +
         "), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges",
         losses14, conv14)
 
-    # 15: geolocation-cn minus union of 1-12, plus geoip CN tail
+    # 16: geolocation-cn minus the service sets, plus geoip CN tail.
+    # The CN tail is disciplined against every IP range the service
+    # sets carry (wechat and streaming now hold CN ranges — Tencent
+    # RTC /20s and GlobalMedia's media IPs), so the tail keeps only
+    # the CN space no service set claims.
     lines15, losses15, conv15 = convert_entries(expand("geolocation-cn"))
+    syn_china = load_synlence("China")
+    c_doms = [ln for ln in syn_china
+              if ln.type in ("DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD",
+                            "DOMAIN-WILDCARD", "URL-REGEX")]
+    c_nets = []
+    for ln in syn_china:
+        if ln.type in ("IP-CIDR", "IP-CIDR6"):
+            try:
+                c_nets.append(ipaddress.ip_network(ln.value, strict=False))
+            except ValueError:
+                ANOMALIES.append(f"unparsable IP range in SynlenceRule China: {ln.raw}")
+    dropped_ua = sum(1 for ln in syn_china
+                     if ln.type in ("USER-AGENT", "PROCESS-NAME"))
+    if dropped_ua:
+        REPORT["notes"].append(
+            f"SynlenceRule China: dropped {dropped_ua} USER-AGENT / "
+            "PROCESS-NAME lines (geo aggregates are domain+IP only)")
+    lines15 = lines15 + c_doms
     lines15, rm = subtract(lines15, union13)
-    REPORT["removed"]["geolocation-cn (minus sets 1-12)"] = rm
-    lines15 = lines15 + cidr_lines(geoip.get("CN", []))
+    REPORT["removed"]["geolocation-cn (minus service sets)"] = rm
+    cn_nets = geoip_networks(geoip, "CN")
+    above_ips = [ipaddress.ip_network(ln.value)
+                 for n in order13 for ln in FINAL[n]
+                 if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    cn_tail = _collapse(nets_difference(_collapse(cn_nets), above_ips))
+    # SynlenceRule China's own IP lines: keep only the part outside
+    # the geoip CN tail, outside the service sets' ranges, and outside
+    # geolocation-!cn (built just above — China and Global both carry
+    # Tencent ranges that geoip.dat only partly classifies as CN, so
+    # the same leftover fragment can survive in both; an IP is never
+    # claimed by two sets, and the earlier set wins).
+    geonotcn_nets = [ipaddress.ip_network(ln.value)
+                     for ln in FINAL["geolocation-!cn"]
+                     if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    c_kept = _collapse(nets_difference(
+        _collapse(nets_difference(
+            _collapse(nets_difference(_collapse(c_nets), cn_nets)),
+            above_ips)),
+        geonotcn_nets))
+    tail_lines = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
+                  for n in cn_tail + c_kept]
+    REPORT["notes"].append(
+        f"geolocation-cn tail: geoip CN {len(cn_nets)} ranges -> "
+        f"{len(cn_tail)} after minus service-set IPs; SynlenceRule China "
+        f"{len(c_nets)} IP ranges -> {len(c_kept)} kept (after minus "
+        "geoip CN, service-set IPs and geolocation-!cn)")
+    lines15 = lines15 + tail_lines
     reg("geolocation-cn", cleanup(lines15),
-        "v2fly/domain-list-community data/geolocation-cn (MIT), minus sets 1-12; "
-        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0)",
+        "v2fly/domain-list-community data/geolocation-cn (MIT), minus the service sets; "
+        "plus SynlenceLab/SynlenceRule Rules/Surge/China/China.list "
+        "(fetched per build; domains minus the service sets like the DLC "
+        "base; IPs minus geoip CN and the service sets' ranges; "
+        "USER-AGENT/PROCESS-NAME dropped); "
+        "IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN "
+        "(CC BY-SA 4.0), minus the service sets' IP ranges",
         losses15, conv15)
 
 # ---------------------------------------------------------------- output
@@ -1412,7 +1681,7 @@ def build_sets(geoip):
 DISPLAY_ORDER = ["lan", "crypto", "tiktok", "cdn", "ai-!cn",
                  "apple-cn", "apple-cdn", "apple", "microsoft-cdn",
                  "microsoft-cn", "microsoft", "download", "streaming",
-                 "geolocation-!cn", "geolocation-cn"]
+                 "wechat", "geolocation-!cn", "geolocation-cn"]
 FILENAMES = {n: n + ".list" for n in DISPLAY_ORDER}
 
 
@@ -1513,7 +1782,7 @@ def write_relations():
             cls = classify(ah, len(FINAL[a]), bh, len(FINAL[b]))
             rows.append((a, b, ah, bh, cls))
     with open(os.path.join(DIST, "RELATIONS.md"), "w", encoding="utf-8") as f:
-        f.write("# Pairwise relationships between the 15 sets\n\n")
+        f.write("# Pairwise relationships between the 16 sets\n\n")
         f.write(f"Computed from the actual output files on {BUILD_DATE}. Two entries "
                 "count as intersecting when they are identical, when one domain is "
                 "covered by the other's DOMAIN-SUFFIX, or when two IP networks "
@@ -1538,25 +1807,26 @@ if you want it.
 
 Built {date} by `build.py`; regenerated from upstream on each build.
 
-## The 15 sets
+## The 16 sets
 
 | # | File | Contents | Sources |
 |---|---|---|---|
-| 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE` |
-| 2 | crypto.list | Cryptocurrency exchange / wallet / analytics domains | DLC `category-cryptocurrency` + dler-io/Rules + QuixoticHeart/rule-set |
-| 3 | tiktok.list | TikTok domains | DLC `tiktok` |
-| 4 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
-| 6 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358 |
+| 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE`; + SynlenceRule `Lan` |
+| 2 | crypto.list | Cryptocurrency exchange / wallet / analytics domains | DLC `category-cryptocurrency` + dler-io/Rules + QuixoticHeart/rule-set + SynlenceRule `Crypto` |
+| 3 | tiktok.list | TikTok domains | DLC `tiktok` + SynlenceRule `TikTok` |
+| 4 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) + SynlenceRule `Cdn` |
+| 5 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358; + SynlenceRule `AI` |
 | 6 | apple-cn.list | Apple services specific to mainland China | DLC `apple` @cn subset |
 | 7 | apple-cdn.list | Apple CDN domains | Sukka `apple_cdn` |
-| 8 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn |
+| 8 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn + SynlenceRule `Apple` |
 | 9 | microsoft-cdn.list | Microsoft CDN domains | Sukka `microsoft_cdn` |
 | 10 | microsoft-cn.list | Microsoft services with mainland-China presence | DLC `microsoft` @cn subset |
-| 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
-| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) |
-| 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
-| 14 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-12, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus 1-12; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus 1-12, IPs under the same tail discipline); Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
-| 15 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-12 + geoip `CN` |
+| 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn + SynlenceRule `Microsoft` |
+| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) + SynlenceRule `Download` |
+| 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) + SynlenceRule `GlobalMedia` |
+| 14 | wechat.list | WeChat and WeChat Work (企业微信) domains + IPs | SynlenceRule `WeChat` + Tencent official WeChat Work list |
+| 15 | geolocation-!cn.list | Everything non-CN not already covered by the service sets, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus the service sets; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus the service sets, IPs under the same tail discipline); + SynlenceRule `Global`; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
+| 16 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus the service sets + geoip `CN`; + SynlenceRule `China` |
 
 Two sets carry IP tails built from officially published ranges, each
 with geoip `CN` / `PRIVATE` and the ranges of every IP-carrying set
@@ -1570,7 +1840,10 @@ ASN, and the prefixes are taken from a public BGP source), plus the
 IP ranges of the ACL4SSR `ProxyLite` / `ProxyGFWlist` and dler-io
 `Proxy.yaml` lists under the same discipline (geoip `CN` / `PRIVATE`
 and the ranges of every IP-carrying set above it removed by exact
-CIDR difference).
+CIDR difference). SynlenceRule `Global`'s IP ranges join
+`geolocation-!cn` under the same discipline, and the `geolocation-cn`
+geoip `CN` tail is likewise disciplined against the service sets' IP
+ranges (wechat and streaming carry CN ranges).
 
 ## How the sets relate (containment & overlap)
 
@@ -1584,7 +1857,8 @@ rules behind it:
   set is carved out of the main set by set difference, the same
   construction Sukka uses for his Apple lists.
 - No entry of `geolocation-!cn` / `geolocation-cn` is identical to, or
-  covered by, any domain entry of sets 1-12: those were all subtracted.
+  covered by, any domain entry of the service sets (sets 1-12 and wechat):
+  those were all subtracted.
 - The IP tails of `ai-!cn` and `geolocation-!cn` overlap neither each
   other nor `lan`, `streaming` or the geoip `CN` tail inside
   `geolocation-cn`: the earlier sets' ranges were subtracted with true
@@ -1624,6 +1898,7 @@ RULE-SET,...,microsoft-cn.list,<policy>
 RULE-SET,...,microsoft.list,<policy>
 RULE-SET,...,download.list,<policy>
 RULE-SET,...,streaming.list,<policy>
+RULE-SET,...,wechat.list,<policy>
 RULE-SET,...,geolocation-!cn.list,<policy>
 RULE-SET,...,geolocation-cn.list,<policy>
 ```
@@ -1688,6 +1963,8 @@ every entry and which route it took.
 - Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
 - Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).
 - Proxy lists in `geolocation-!cn`: [ACL4SSR/ACL4SSR](https://github.com/ACL4SSR/ACL4SSR) `Clash/ProxyLite.list` + `Clash/ProxyGFWlist.list` and [dler-io/Rules](https://github.com/dler-io/Rules) `Clash/Provider/Proxy.yaml`, fetched per build and unioned with DLC — domains minus sets 1-12 like the DLC base; IPs minus geoip `CN` / `PRIVATE` and the IP ranges of `lan` and sets 1-12 and the service tail, normalised to no `no-resolve`.
+- SynlenceRule lists: [SynlenceLab/SynlenceRule](https://github.com/SynlenceLab/SynlenceRule) — GPL-3.0 (its base is a fork of blackmatrix7/ios_rule_script, GPL-2.0). Fetched per build and unioned into the sets above.
+- WeChat Work entries: Tencent's official domain/IP list (https://res.mail.qq.com/zh_CN/wework_ip/latest.html).
 """
 
 
@@ -1800,13 +2077,14 @@ def verify():
         checks.append((f"{a} minus {b}", fwd, rev))
     first13 = ["crypto", "tiktok", "cdn", "ai-!cn",
                "apple-cdn", "apple", "apple-cn", "microsoft-cdn",
-               "microsoft-cn", "microsoft", "download", "streaming"]
+               "microsoft-cn", "microsoft", "download", "streaming",
+               "wechat"]
     union13 = [ln for n in first13 for ln in FINAL[n]]
     uidx = SetIndex(union13)
     for agg in ("geolocation-!cn", "geolocation-cn"):
         fwd = decompose_hits(FINAL[agg], uidx)
         rev = decompose_hits(union13, get_index(agg, FINAL[agg]))
-        checks.append((f"{agg} minus sets1-12", fwd, rev))
+        checks.append((f"{agg} minus service sets", fwd, rev))
     for label, fwd, rev in checks:
         if fwd["exact"] or fwd["covered-by-suffix"] or fwd["ip-overlap"]:
             problems.append(f"disjointness violated ({label}): {fwd}")

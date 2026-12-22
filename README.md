@@ -8,25 +8,26 @@ if you want it.
 
 Built 2026-12-22 by `build.py`; regenerated from upstream on each build.
 
-## The 15 sets
+## The 16 sets
 
 | # | File | Contents | Sources |
 |---|---|---|---|
-| 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE` |
-| 2 | crypto.list | Cryptocurrency exchange / wallet / analytics domains | DLC `category-cryptocurrency` + dler-io/Rules + QuixoticHeart/rule-set |
-| 3 | tiktok.list | TikTok domains | DLC `tiktok` |
-| 4 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) |
-| 6 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358 |
+| 1 | lan.list | LAN / private-use domains + private IP ranges | DLC `private`; geoip `PRIVATE`; + SynlenceRule `Lan` |
+| 2 | crypto.list | Cryptocurrency exchange / wallet / analytics domains | DLC `category-cryptocurrency` + dler-io/Rules + QuixoticHeart/rule-set + SynlenceRule `Crypto` |
+| 3 | tiktok.list | TikTok domains | DLC `tiktok` + SynlenceRule `TikTok` |
+| 4 | cdn.list | Static CDN domains | Sukka `cdn` (domainset + non_ip) + SynlenceRule `Cdn` |
+| 5 | ai-!cn.list | Non-CN AI services + AI service IPs (ChatGPT Voice, Claude) | DLC `category-ai-!cn`; OpenAI `chatgpt-voice.json`; Anthropic AS399358; + SynlenceRule `AI` |
 | 6 | apple-cn.list | Apple services specific to mainland China | DLC `apple` @cn subset |
 | 7 | apple-cdn.list | Apple CDN domains | Sukka `apple_cdn` |
-| 8 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn |
+| 8 | apple.list | Apple services (rest of the world) | DLC `apple` minus apple-cn + SynlenceRule `Apple` |
 | 9 | microsoft-cdn.list | Microsoft CDN domains | Sukka `microsoft_cdn` |
 | 10 | microsoft-cn.list | Microsoft services with mainland-China presence | DLC `microsoft` @cn subset |
-| 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn |
-| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) |
-| 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) |
-| 14 | geolocation-!cn.list | Everything non-CN not already covered by sets 1-12, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus 1-12; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus 1-12, IPs under the same tail discipline); Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
-| 15 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus 1-12 + geoip `CN` |
+| 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn + SynlenceRule `Microsoft` |
+| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) + SynlenceRule `Download` |
+| 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) + SynlenceRule `GlobalMedia` |
+| 14 | wechat.list | WeChat and WeChat Work (企业微信) domains + IPs | SynlenceRule `WeChat` + Tencent official WeChat Work list |
+| 15 | geolocation-!cn.list | Everything non-CN not already covered by the service sets, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus the service sets; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus the service sets, IPs under the same tail discipline); + SynlenceRule `Global`; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
+| 16 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus the service sets + geoip `CN`; + SynlenceRule `China` |
 
 Two sets carry IP tails built from officially published ranges, each
 with geoip `CN` / `PRIVATE` and the ranges of every IP-carrying set
@@ -40,7 +41,10 @@ ASN, and the prefixes are taken from a public BGP source), plus the
 IP ranges of the ACL4SSR `ProxyLite` / `ProxyGFWlist` and dler-io
 `Proxy.yaml` lists under the same discipline (geoip `CN` / `PRIVATE`
 and the ranges of every IP-carrying set above it removed by exact
-CIDR difference).
+CIDR difference). SynlenceRule `Global`'s IP ranges join
+`geolocation-!cn` under the same discipline, and the `geolocation-cn`
+geoip `CN` tail is likewise disciplined against the service sets' IP
+ranges (wechat and streaming carry CN ranges).
 
 ## How the sets relate (containment & overlap)
 
@@ -54,7 +58,8 @@ rules behind it:
   set is carved out of the main set by set difference, the same
   construction Sukka uses for his Apple lists.
 - No entry of `geolocation-!cn` / `geolocation-cn` is identical to, or
-  covered by, any domain entry of sets 1-12: those were all subtracted.
+  covered by, any domain entry of the service sets (sets 1-12 and wechat):
+  those were all subtracted.
 - The IP tails of `ai-!cn` and `geolocation-!cn` overlap neither each
   other nor `lan`, `streaming` or the geoip `CN` tail inside
   `geolocation-cn`: the earlier sets' ranges were subtracted with true
@@ -94,6 +99,7 @@ RULE-SET,...,microsoft-cn.list,<policy>
 RULE-SET,...,microsoft.list,<policy>
 RULE-SET,...,download.list,<policy>
 RULE-SET,...,streaming.list,<policy>
+RULE-SET,...,wechat.list,<policy>
 RULE-SET,...,geolocation-!cn.list,<policy>
 RULE-SET,...,geolocation-cn.list,<policy>
 ```
@@ -164,3 +170,5 @@ every entry and which route it took.
 - Claude IP ranges in `ai-!cn`: AS399358 announced prefixes via RIPEstat — AS399358 belongs to Anthropic, PBC (the ASN Sukka's `ip/ai.conf` cites as `IP-ASN,399358`; Anthropic publishes no IP list of its own).
 - Service IP ranges in `geolocation-!cn`: Telegram (https://core.telegram.org/resources/cidr.txt), Amazon CloudFront (https://ip-ranges.amazonaws.com/ip-ranges.json, `service=CLOUDFRONT` only), Google (https://www.gstatic.com/ipranges/goog.json), Fastly (https://api.fastly.com/public-ip-list), Cloudflare (https://www.cloudflare.com/ips-v4 + ips-v6) — all official published lists; Meta: AS32934 announced prefixes via RIPEstat (Meta publishes no list; its official docs point to the ASN).
 - Proxy lists in `geolocation-!cn`: [ACL4SSR/ACL4SSR](https://github.com/ACL4SSR/ACL4SSR) `Clash/ProxyLite.list` + `Clash/ProxyGFWlist.list` and [dler-io/Rules](https://github.com/dler-io/Rules) `Clash/Provider/Proxy.yaml`, fetched per build and unioned with DLC — domains minus sets 1-12 like the DLC base; IPs minus geoip `CN` / `PRIVATE` and the IP ranges of `lan` and sets 1-12 and the service tail, normalised to no `no-resolve`.
+- SynlenceRule lists: [SynlenceLab/SynlenceRule](https://github.com/SynlenceLab/SynlenceRule) — GPL-3.0 (its base is a fork of blackmatrix7/ios_rule_script, GPL-2.0). Fetched per build and unioned into the sets above.
+- WeChat Work entries: Tencent's official domain/IP list (https://res.mail.qq.com/zh_CN/wework_ip/latest.html).
