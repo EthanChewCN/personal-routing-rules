@@ -23,7 +23,7 @@ Built 2026-12-22 by `build.py`; regenerated from upstream on each build.
 | 9 | microsoft-cdn.list | Microsoft CDN domains | Sukka `microsoft_cdn` |
 | 10 | microsoft-cn.list | Microsoft services with mainland-China presence | DLC `microsoft` @cn subset |
 | 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn + SynlenceRule `Microsoft` |
-| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) + SynlenceRule `Download` |
+| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) + SynlenceRule `Download` (2 slow URL-REGEX dropped — BT/tracker and 360 patterns, Surge iOS slow-eval warnings 2026-12-22) |
 | 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) + SynlenceRule `GlobalMedia` |
 | 14 | wechat.list | WeChat and WeChat Work (企业微信) domains + IPs | SynlenceRule `WeChat` + Tencent official WeChat Work list |
 | 15 | geolocation-!cn.list | Everything non-CN not already covered by the service sets, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus the service sets; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus the service sets, IPs under the same tail discipline); + SynlenceRule `Global`; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |

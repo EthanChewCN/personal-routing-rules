@@ -1507,11 +1507,24 @@ def build_sets(geoip):
         losses11, conv11)
 
     # 12: Sukka download (domainset + non_ip)
+    # SynlenceRule Download's two unanchored URL-REGEX patterns evaluate in
+    # ~400-500 ms in Surge iOS (NSRegularExpression warnings 2026-12-22):
+    # the BT/tracker pattern and the 7-option 360 pattern — both unanchored
+    # (.+.)? / (.+.|^) prefixes plus a long alternation, quadratic
+    # backtracking on long URLs. Drop exactly these two (matched by
+    # distinctive substrings, robust to minor upstream edits); the third
+    # unanchored pattern (360/so, 0.47 ms at 800 chars) is kept for
+    # observation at Chew's word (2026-12-22).
+    syn_download = [ln for ln in load_synlence("Download")
+                    if not (ln.type == "URL-REGEX"
+                            and ("announce.php?passkey=" in ln.value
+                                 or "360totalsecurity" in ln.value))]
     reg("download", cleanup(load_sukka_domainset("domainset_download.conf")
                             + load_sukka("non_ip_download.conf")
-                            + load_synlence("Download")),
+                            + syn_download),
         "Sukka ruleset.skk.moe List/domainset/download.conf + List/non_ip/download.conf (AGPL-3.0); "
-        "union SynlenceLab/SynlenceRule Rules/Surge/Download/Download.list (fetched per build)")
+        "union SynlenceLab/SynlenceRule Rules/Surge/Download/Download.list (fetched per build; "
+        "2 slow URL-REGEX dropped — BT/tracker and 360 patterns, Surge iOS slow-eval warnings 2026-12-22)")
 
     # 13: Sukka stream (non_ip + ip), minus anything under tiktok's domains
     stream = load_sukka("non_ip_stream.conf") + load_sukka("ip_stream.conf") \
@@ -1854,7 +1867,7 @@ Built {date} by `build.py`; regenerated from upstream on each build.
 | 9 | microsoft-cdn.list | Microsoft CDN domains | Sukka `microsoft_cdn` |
 | 10 | microsoft-cn.list | Microsoft services with mainland-China presence | DLC `microsoft` @cn subset |
 | 11 | microsoft.list | Microsoft services (rest) | DLC `microsoft` minus microsoft-cn + SynlenceRule `Microsoft` |
-| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) + SynlenceRule `Download` |
+| 12 | download.list | Download services | Sukka `download` (domainset + non_ip) + SynlenceRule `Download` (2 slow URL-REGEX dropped — BT/tracker and 360 patterns, Surge iOS slow-eval warnings 2026-12-22) |
 | 13 | streaming.list | Overseas streaming (incl. IPs), TikTok excluded | Sukka `stream` (non_ip + ip) + SynlenceRule `GlobalMedia` |
 | 14 | wechat.list | WeChat and WeChat Work (企业微信) domains + IPs | SynlenceRule `WeChat` + Tencent official WeChat Work list |
 | 15 | geolocation-!cn.list | Everything non-CN not already covered by the service sets, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus the service sets; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus the service sets, IPs under the same tail discipline); + SynlenceRule `Global`; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
@@ -2057,6 +2070,15 @@ def verify():
     for ln in FINAL["lan"]:
         if ln.type == "URL-REGEX":
             problems.append(f"lan: URL-REGEX must not appear here: {ln.raw}")
+    # download must never carry the two slow URL-REGEX patterns dropped
+    # from the SynlenceRule Download overlay (BT/tracker and 360, Surge
+    # iOS slow-eval warnings 2026-12-22). The filter in build_sets drops
+    # them; this check makes a regression fail the build instead of
+    # shipping a rule Surge flags as too slow.
+    for ln in FINAL["download"]:
+        if ln.type == "URL-REGEX" and ("announce.php?passkey=" in ln.value
+                                       or "360totalsecurity" in ln.value):
+            problems.append(f"download: slow URL-REGEX must not appear here: {ln.raw}")
     # Regexp->wildcard conversions: re-run the analyzer (which includes
     # the sample-agreement proof) and confirm the glob reached the output.
     for name in DISPLAY_ORDER:
