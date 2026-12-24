@@ -2075,6 +2075,54 @@ def apply_warninglists(lines, wl_domains, wl_nets):
     return kept, (n_exact, n_cover, n_ip)
 
 
+# --- Shared-content hosts (never block the whole host) ---
+#
+# Threat feeds report malicious URLs, not malicious hosts. When a URL
+# lives on a shared platform (one bad file on Gist, one bad paste on
+# Pastebin), the loader flattens the URL to its host and the host
+# becomes a DOMAIN entry — which blocks the entire platform, every
+# legitimate file on it. The MISP warninglists do not cover all of
+# these (gist.githubusercontent.com slipped through on 2026-12-24 and
+# broke every Gist raw file), so this hardcoded guard runs after the
+# warninglists filter on every source. A subdomain of a shared host is
+# NOT dropped: evil.workers.dev is one tenant and blocking it is fine;
+# only the shared host itself (or a parent suffix that would cover it)
+# is dropped. When a new shared host shows up in a false positive,
+# add it here, not to a source list.
+
+SHARED_HOSTS = frozenset([
+    "gist.githubusercontent.com", "raw.githubusercontent.com",
+    "github.com", "githubusercontent.com",
+    "pastebin.com", "paste.ee", "hastebin.com", "ghostbin.com",
+    "drive.google.com", "docs.google.com", "sites.google.com",
+    "dropbox.com", "dl.dropboxusercontent.com",
+    "storage.googleapis.com", "s3.amazonaws.com",
+    "cdn.discordapp.com", "media.discordapp.net",
+    "telegra.ph", "firebaseapp.com", "web.app",
+    "workers.dev", "pages.dev", "vercel.app", "netlify.app",
+])
+
+
+def apply_shared_hosts(lines):
+    """Drop DOMAIN / DOMAIN-SUFFIX entries that would block a shared
+    host: a DOMAIN exactly equal to a shared host, or a DOMAIN-SUFFIX
+    that is the shared host itself or a parent of it. Returns
+    (kept lines, (n_domain, n_suffix))."""
+    shared_parents = set()
+    for h in SHARED_HOSTS:
+        shared_parents.update(parents_of(h))
+    kept, n_domain, n_suffix = [], 0, 0
+    for ln in lines:
+        if ln.type == "DOMAIN" and ln.value in SHARED_HOSTS:
+            n_domain += 1
+            continue
+        if ln.type == "DOMAIN-SUFFIX" and ln.value in shared_parents:
+            n_suffix += 1
+            continue
+        kept.append(ln)
+    return kept, (n_domain, n_suffix)
+
+
 def build_behavior_security():
     """Fetch every source, union, filter, dedupe. Returns the final
     lines; stage counts land in REPORT['behavior_security']."""
@@ -2148,6 +2196,16 @@ def build_behavior_security():
     stages["warninglists filtered"] = (f"exact {n_exact}, suffix-covers "
                                       f"{n_cover}, ip-overlap {n_ip}")
     stages["after filter"] = len(filtered)
+
+    # Shared-host guard: one bad URL on a shared platform must not
+    # block the whole platform (2026-12-24: ThreatFox listed one
+    # Phantom Stealer payload on gist.githubusercontent.com and the
+    # host became DOMAIN,gist.githubusercontent.com, breaking every
+    # Gist raw file). Applied to every source, after the warninglists.
+    filtered, (n_sh_domain, n_sh_suffix) = apply_shared_hosts(filtered)
+    stages["shared hosts dropped"] = (f"domain {n_sh_domain}, "
+                                      f"suffix {n_sh_suffix}")
+    stages["after shared-hosts guard"] = len(filtered)
 
     # Drop non-global IPs from ANY source (ESET/ThreatFox can carry a
     # private C2 address such as 192.168.0.53/32 from a malware config;
