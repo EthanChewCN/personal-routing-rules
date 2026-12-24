@@ -1,7 +1,7 @@
 # behavior-security — Surge RULE-SET (personal-routing-rules)
 # Sources: behavior analysis: Thoseyearsbrian/Aegis BehaviorDomain.list (archived 2026-12-04, frozen snapshot); security: Aegis 7 block lists (Backdoor_Block, Botnet_Block, Malware_IOC_Block, Pegasus_Block, Phishing_Block, Scam_Block, Quarantine_Block) + ESET malware-ioc network IOCs (README.adoc Network/C&C sections and MISP JSON attributes) + abuse.ch URLhaus recent URLs and ThreatFox recent IOCs (7d, needs ABUSECH_AUTH_KEY) + Feodo Tracker C2 IP blocklist + OpenPhish public feed + Destroylist Primary Content (HTTP content-verified phishing domains) + OTX subscribed pulses (needs OTX_API_KEY) + FireHOL level1 / C2 tracker / cybercrime IP blocklists; false-positive filter: MISP misp-warninglists (known-good domains/IPs stripped). NO ads, NO adult content, by Chew's word (2026-12-24)
 # Built: 2026-12-24
-# Entries: 76209 (DOMAIN-SUFFIX: 61072, DOMAIN: 654, IP-CIDR: 14482, IP-CIDR6: 1)
+# Entries: 76208 (DOMAIN-SUFFIX: 61072, DOMAIN: 653, IP-CIDR: 14482, IP-CIDR6: 1)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,0-0sc.com
 DOMAIN-SUFFIX,0-105.com
@@ -61318,7 +61318,6 @@ DOMAIN,g6fej22mfwcumraf.s3.ap-south-1.amazonaws.com
 DOMAIN,gamecopier.pro
 DOMAIN,ganeshkumar29.github.io
 DOMAIN,ghostx-panel-default-rtdb.firebaseio.com
-DOMAIN,gist.githubusercontent.com
 DOMAIN,goldenplaydestination.com
 DOMAIN,google-map.info
 DOMAIN,gqs7ohgm09537kv.s3.ap-south-1.amazonaws.com
