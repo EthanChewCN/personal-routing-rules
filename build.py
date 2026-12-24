@@ -848,8 +848,8 @@ SCRIPT_DEFS = [("regexp-geolocation-not-cn", "geolocation-!cn"),
                ("regexp-geolocation-cn", "geolocation-cn"),
                ("regexp-lan", "lan"),
                ("regexp-ai-not-cn", "ai-!cn")]
-SCRIPT_URL = ("https://raw.githubusercontent.com/EthanChewCN/"
-              "personal-routing-rules/main/regexp-rules.js")
+SCRIPT_URL = ("https://cdn.jsdelivr.net/gh/EthanChewCN/"
+              "personal-routing-rules@main/regexp-rules.js")
 
 
 def prepare_script():
@@ -946,6 +946,10 @@ def parse_sukka_line(raw):
         return None
     if parts[0] == "URL-REGEX":
         return Line("URL-REGEX", ",".join(parts[1:]))
+    if parts[0] in ("AND", "OR", "NOT"):
+        # Logical combinators carry a nested expression that
+        # comma-splitting would mangle; keep it whole.
+        return Line(parts[0], ",".join(parts[1:]))
     if len(parts) < 2:
         return Line(parts[0], "")
     return Line(parts[0], parts[1], ",".join(parts[2:]))
@@ -1006,9 +1010,32 @@ def cleanup(lines):
     return kept
 
 
+# Every rule type Surge officially supports that can appear inside a
+# RULE-SET (.list) file (manual.nssurge.com/rules/overview.html).
+# SCRIPT, RULE-SET and FINAL are profile-level constructs and never
+# appear as set content: SCRIPT rules are generated separately as
+# regexp-rules.js, the sets themselves ARE the RULE-SET targets, and
+# FINAL is the profile's default rule. Any line whose type is not in
+# this set is rejected by verify() (fail-loud) rather than silently
+# dropped.
+SURGE_TYPES = frozenset({
+    "DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD", "DOMAIN-WILDCARD",
+    "DOMAIN-SET", "IP-CIDR", "IP-CIDR6", "GEOIP", "IP-ASN",
+    "USER-AGENT", "URL-REGEX", "PROCESS-NAME", "DEST-PORT", "SRC-PORT",
+    "IN-PORT", "SRC-IP", "DEVICE-NAME", "MAC-ADDRESS", "PROTOCOL",
+    "HOSTNAME-TYPE", "SUBNET", "CELLULAR-RADIO", "CELLULAR-CARRIER",
+    "AND", "OR", "NOT",
+})
+
 GROUP_ORDER = {"DOMAIN-SUFFIX": 0, "DOMAIN": 1, "DOMAIN-KEYWORD": 2,
                "DOMAIN-WILDCARD": 3, "URL-REGEX": 4, "USER-AGENT": 5,
-               "PROCESS-NAME": 6, "IP-CIDR": 7, "IP-CIDR6": 8}
+               "PROCESS-NAME": 6, "IP-CIDR": 7, "IP-CIDR6": 8,
+               "IP-ASN": 9, "DOMAIN-SET": 10, "GEOIP": 11,
+               "DEST-PORT": 12, "SRC-PORT": 13, "IN-PORT": 14,
+               "SRC-IP": 15, "DEVICE-NAME": 16, "MAC-ADDRESS": 17,
+               "PROTOCOL": 18, "HOSTNAME-TYPE": 19, "SUBNET": 20,
+               "CELLULAR-RADIO": 21, "CELLULAR-CARRIER": 22,
+               "AND": 23, "OR": 24, "NOT": 25}
 
 
 def _ip_sort_key(ln):
@@ -1136,9 +1163,11 @@ def load_crypto_extra():
     """Extra crypto domains from two maintained aggregators, fetched fresh
     on each build and unioned with DLC category-cryptocurrency:
     dler-io/Rules (Surge Crypto.list) and QuixoticHeart/rule-set
-    (sing-box crypto.json). PROCESS-NAME entries are dropped (this set is
-    domain-only). A fetch failure aborts the build rather than emitting a
-    silently thinner set."""
+    (sing-box crypto.json). Every Surge-official rule type in the
+    dler-io list is carried (DOMAIN*, PROCESS-NAME, and any other
+    type Surge supports — see SURGE_TYPES); nothing is dropped for
+    being the "wrong" kind. A fetch failure aborts the build rather
+    than emitting a silently thinner set."""
     lines = []
     url = ("https://raw.githubusercontent.com/dler-io/Rules/main/"
            "Surge/Surge%203/Provider/Crypto.list")
@@ -1147,9 +1176,19 @@ def load_crypto_extra():
             t = raw.strip()
             if not t or t.startswith("#"):
                 continue
+            # Logical combinators carry a nested expression that
+            # comma-splitting would mangle; keep it whole.
+            if t.startswith(("AND,", "OR,", "NOT,")):
+                typ, _, val = t.partition(",")
+                if val:
+                    lines.append(Line(typ, val, ""))
+                continue
             parts = [p.strip() for p in t.split(",")]
-            if len(parts) >= 2 and parts[0].startswith("DOMAIN"):
-                lines.append(Line(parts[0], parts[1], ",".join(parts[2:])))
+            if len(parts) >= 2 and parts[0] in SURGE_TYPES:
+                # Domain values are lowercased (verify() rejects uppercase).
+                val = (parts[1].lower() if parts[0].startswith("DOMAIN")
+                       else parts[1])
+                lines.append(Line(parts[0], val, ",".join(parts[2:])))
     url = ("https://raw.githubusercontent.com/QuixoticHeart/rule-set/"
            "refs/heads/ruleset/singbox/version4/crypto.json")
     with urllib.request.urlopen(url, timeout=30) as r:
@@ -1197,28 +1236,29 @@ def load_synlence(service):
     """One SynlenceRule Surge .list file (Rules/Surge/<Service>/<Service>.list),
     fetched fresh on each build. Same line format as Sukka's lists, so
     parse_sukka_line applies (it strips no-resolve, which verify()
-    rejects). Two kinds are dropped: IP-ASN lines (this pipeline has no
-    IP-ASN rule type — verify() rejects unknown types) and OR-combined
-    lines (a multi-ASN merge, not representable as one Line). Domain
-    values are lowercased (verify() rejects uppercase); USER-AGENT,
-    PROCESS-NAME and URL-REGEX values keep their case. A fetch failure
-    aborts the build rather than emitting a silently thinner set."""
+    rejects). IP-ASN lines are carried as-is — Surge supports IP-ASN
+    natively (manual.nssurge.com/rules/ip.html) and looks the ASN up in
+    its bundled GeoLite2 ASN database, so an IP literal matches without
+    a DNS query. Logical combinators (AND/OR/NOT) are carried verbatim
+    as one Line — their nested expression would be mangled by
+    comma-splitting, so the text after the first comma is kept whole
+    (verify() checks the parentheses balance). Domain values are
+    lowercased (verify() rejects uppercase); USER-AGENT, PROCESS-NAME
+    and URL-REGEX values keep their case. A fetch failure aborts the
+    build rather than emitting a silently thinner set."""
     url = f"{SYN_BASE}/{service}/{service}.list"
     with urllib.request.urlopen(url, timeout=30) as r:
         text = r.read().decode("utf-8")
-    lines, dropped_asn, dropped_or = [], 0, 0
+    lines = []
     for raw in text.splitlines():
         t = raw.strip()
         if not t or t.startswith("#"):
             continue
-        if t.startswith("OR,"):
-            dropped_or += 1
-            continue
+        # parse_sukka_line carries AND/OR/NOT verbatim (their nested
+        # expression would be mangled by comma-splitting) and strips
+        # no-resolve, which verify() rejects.
         ln = parse_sukka_line(t)
         if ln is None or not ln.value:
-            continue
-        if ln.type == "IP-ASN":
-            dropped_asn += 1
             continue
         if ln.type in ("DOMAIN", "DOMAIN-SUFFIX", "DOMAIN-KEYWORD",
                        "DOMAIN-WILDCARD"):
@@ -1226,10 +1266,6 @@ def load_synlence(service):
         lines.append(ln)
     if not lines:
         raise SystemExit(f"SynlenceRule {service} fetch parsed zero rules")
-    if dropped_asn or dropped_or:
-        REPORT["notes"].append(
-            f"SynlenceRule {service}: dropped {dropped_asn} IP-ASN and "
-            f"{dropped_or} OR lines (not carried by this pipeline)")
     return lines
 
 
@@ -1314,18 +1350,26 @@ def load_geonotcn_extra(geoip, tail_nets):
             return r.read().decode("utf-8").splitlines()
 
     def parse(lines):
-        doms, nets = [], []
+        doms, nets, others = [], [], []
         for raw in lines:
             t = raw.strip()
             if not t or t.startswith("#") or t.startswith("payload"):
                 continue
             if t.startswith("- "):
                 t = t[2:].strip()
+            # Logical combinators carry a nested expression that
+            # comma-splitting would mangle; keep it whole.
+            if t.startswith(("AND,", "OR,", "NOT,")):
+                typ, _, val = t.partition(",")
+                if val:
+                    others.append(Line(typ, val, ""))
+                continue
             parts = [p.strip() for p in t.split(",")]
             if len(parts) < 2:
                 continue
             kind, value = parts[0], parts[1]
-            if kind in ("DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD"):
+            if kind in ("DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD",
+                        "DOMAIN-WILDCARD", "DOMAIN-SET"):
                 # DNS is case-insensitive and every other source in
                 # this build is lowercase; verify() rejects uppercase.
                 doms.append(Line(kind, value.lower(),
@@ -1335,7 +1379,12 @@ def load_geonotcn_extra(geoip, tail_nets):
                     nets.append(ipaddress.ip_network(value, strict=False))
                 except ValueError:
                     ANOMALIES.append(f"unparsable IP range in proxy extra: {raw}")
-        return doms, nets
+            elif kind in SURGE_TYPES:
+                # Any other Surge-official type is carried as-is.
+                others.append(Line(kind, value, ",".join(parts[2:])))
+            else:
+                ANOMALIES.append(f"unknown rule type in proxy extra: {raw}")
+        return doms, nets, others
 
     srcs = {
         "ACL4SSR ProxyLite (ACL4SSR/ACL4SSR Clash/ProxyLite.list)":
@@ -1345,21 +1394,22 @@ def load_geonotcn_extra(geoip, tail_nets):
         "dler-io Proxy (dler-io/Rules Clash/Provider/Proxy.yaml)":
             fetch("https://raw.githubusercontent.com/dler-io/Rules/main/Clash/Provider/Proxy.yaml"),
     }
-    stages, dom_lines, ip_lines = {}, [], []
+    stages, dom_lines, ip_lines, other_lines = {}, [], [], []
     for label, raw_lines in srcs.items():
-        doms, nets = parse(raw_lines)
+        doms, nets, others = parse(raw_lines)
         extra_ips, r, s1, s2 = _apply_ip_discipline(nets, geoip, tail_nets)
         stages[label] = (r, s1, s2)
         dom_lines.extend(doms)
         ip_lines.extend(extra_ips)
+        other_lines.extend(others)
     # collapse across sources (ProxyLite and ProxyGFWlist carry the
     # same IP ranges; without this the set would hold duplicates)
     ip_lines = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
                 for n in _collapse([ipaddress.ip_network(ln.value)
                                     for ln in ip_lines])]
-    if not dom_lines and not ip_lines:
+    if not dom_lines and not ip_lines and not other_lines:
         raise SystemExit("proxy extra fetch parsed zero rules")
-    return dom_lines, ip_lines, stages
+    return dom_lines, ip_lines, stages, other_lines
 
 
 def build_sets(geoip):
@@ -1386,14 +1436,13 @@ def build_sets(geoip):
 
     # 1: crypto = DLC category-cryptocurrency union maintained aggregators
     lines, losses, conv = convert_entries(expand("category-cryptocurrency"))
-    syn_crypto = [ln for ln in load_synlence("Crypto")
-                  if ln.type != "PROCESS-NAME"]
+    syn_crypto = load_synlence("Crypto")
     reg("crypto", cleanup(lines + load_crypto_extra() + syn_crypto),
         "v2fly/domain-list-community data/category-cryptocurrency (MIT); "
         "union dler-io/Rules Surge Crypto.list and "
         "QuixoticHeart/rule-set crypto.json (fetched per build); "
         "union SynlenceLab/SynlenceRule Rules/Surge/Crypto/Crypto.list "
-        "(fetched per build; PROCESS-NAME dropped — this set is domain-only)",
+        "(fetched per build)",
         losses, conv)
 
     # 2: simple DLC categories
@@ -1419,7 +1468,8 @@ def build_sets(geoip):
     syn_ai = load_synlence("AI")
     # SynlenceRule AI's IP lines go through the same discipline as the
     # tail (minus geoip CN/PRIVATE and the lan IP ranges); its IP-ASN
-    # line was already dropped by load_synlence.
+    # line is carried as-is (it is not an IP-CIDR, so it lands in
+    # syn_ai_rest below and is kept).
     ai_ip_nets = []
     for ln in syn_ai:
         if ln.type in ("IP-CIDR", "IP-CIDR6"):
@@ -1560,8 +1610,8 @@ def build_sets(geoip):
     work_lines += [Line("IP-CIDR", n) for n in load_wechat_work_voip()]
     reg("wechat", cleanup(syn_wechat + work_lines),
         "SynlenceLab/SynlenceRule Rules/Surge/WeChat/WeChat.list "
-        "(fetched per build; IP-ASN 132203 not carried — this pipeline "
-        "has no IP-ASN rule type); plus hand-added WeChat Work "
+        "(fetched per build; IP-ASN 132203 carried — Surge supports "
+        "IP-ASN natively); plus hand-added WeChat Work "
         "(企业微信) entries from Tencent's official domain/IP list "
         "(res.mail.qq.com/zh_CN/wework_ip/latest.html, read 2026-12-22): "
         "wxwork.qq.com, wework.ftn.qq.com, wxworklive.com suffixes, "
@@ -1587,7 +1637,8 @@ def build_sets(geoip):
     REPORT["service_ips"] = stages14
     tail14_nets = [ipaddress.ip_network(ln.value) for ln in tail14
                    if ln.type in ("IP-CIDR", "IP-CIDR6")]
-    extra_domains, extra_ips, extra_stages = load_geonotcn_extra(geoip, tail14_nets)
+    extra_domains, extra_ips, extra_stages, extra_other = \
+        load_geonotcn_extra(geoip, tail14_nets)
     REPORT["geonotcn_extra"] = extra_stages
     # SynlenceRule Global: domains join the DLC base before the
     # minus-service-sets subtraction; IPs go through the same tail
@@ -1627,10 +1678,21 @@ def build_sets(geoip):
         f"SynlenceRule Global: kept {len(g_ua)} USER-AGENT / "
         f"PROCESS-NAME lines no service set carries; dropped "
         f"{dropped_ua} identical to service-set entries")
+    # IP-ASN lines are carried as-is (Surge resolves the ASN at runtime;
+    # they cannot go through the CIDR discipline). None in Global today,
+    # but a future one must not be silently dropped by the split below.
+    g_asn = [ln for ln in syn_global if ln.type == "IP-ASN"]
+    # Catch-all: any other Surge-official type Global may carry in the
+    # future (DOMAIN-SET, GEOIP, DEST-PORT, AND/OR/NOT, ...) is carried
+    # as-is, so no type is ever silently dropped by this split.
+    _g_known = {"DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD",
+                "DOMAIN-WILDCARD", "URL-REGEX", "IP-CIDR", "IP-CIDR6",
+                "USER-AGENT", "PROCESS-NAME", "IP-ASN"}
+    g_other = [ln for ln in syn_global if ln.type not in _g_known]
     lines14 = lines14 + extra_domains + g_doms
     lines14, rm = subtract(lines14, union13)
     REPORT["removed"]["geolocation-!cn (minus service sets)"] = rm
-    lines14 = lines14 + tail14 + extra_ips + g_ips + g_ua
+    lines14 = lines14 + tail14 + extra_ips + g_ips + g_ua + g_asn + extra_other + g_other
     reg("geolocation-!cn", cleanup(lines14),
         "v2fly/domain-list-community data/geolocation-!cn (MIT), minus the service sets; "
         "plus ACL4SSR/ACL4SSR Clash ProxyLite.list + ProxyGFWlist.list and "
@@ -1681,6 +1743,14 @@ def build_sets(geoip):
         f"SynlenceRule China: kept {len(c_ua)} USER-AGENT / "
         f"PROCESS-NAME lines no other set carries; dropped "
         f"{dropped_ua} identical to other sets' entries")
+    # IP-ASN lines are carried as-is (see Global above). None in China today.
+    c_asn = [ln for ln in syn_china if ln.type == "IP-ASN"]
+    # Catch-all: any other Surge-official type China may carry in the
+    # future is carried as-is (see Global above).
+    _c_known = {"DOMAIN-SUFFIX", "DOMAIN", "DOMAIN-KEYWORD",
+                "DOMAIN-WILDCARD", "URL-REGEX", "IP-CIDR", "IP-CIDR6",
+                "USER-AGENT", "PROCESS-NAME", "IP-ASN"}
+    c_other = [ln for ln in syn_china if ln.type not in _c_known]
     lines15 = lines15 + c_doms
     lines15, rm = subtract(lines15, union13)
     REPORT["removed"]["geolocation-cn (minus service sets)"] = rm
@@ -1710,7 +1780,7 @@ def build_sets(geoip):
         f"{len(cn_tail)} after minus service-set IPs; SynlenceRule China "
         f"{len(c_nets)} IP ranges -> {len(c_kept)} kept (after minus "
         "geoip CN, service-set IPs and geolocation-!cn)")
-    lines15 = lines15 + tail_lines + c_ua
+    lines15 = lines15 + tail_lines + c_ua + c_asn + c_other
     reg("geolocation-cn", cleanup(lines15),
         "v2fly/domain-list-community data/geolocation-cn (MIT), minus the service sets; "
         "plus SynlenceLab/SynlenceRule Rules/Surge/China/China.list "
@@ -2058,6 +2128,50 @@ def verify():
                         problems.append(f"{name}: IP family mismatch: {ln.raw}")
                 except ValueError:
                     problems.append(f"{name}: bad CIDR: {ln.raw}")
+            elif t == "IP-ASN":
+                # Surge accepts a decimal ASN, optionally with an "AS" prefix.
+                asn = v[2:] if v[:2].upper() == "AS" else v
+                if not asn.isdigit() or int(asn) > 4294967295:
+                    problems.append(f"{name}: bad ASN value: {ln.raw}")
+            elif t == "DOMAIN-SET":
+                # External domain list: a URL or a file path.
+                if not v or "," in v or " " in v:
+                    problems.append(f"{name}: bad DOMAIN-SET value: {ln.raw}")
+            elif t == "GEOIP":
+                # Country/region code, a GeoIP list name, or UNKNOWN.
+                if not v or "," in v or " " in v:
+                    problems.append(f"{name}: bad GEOIP value: {ln.raw}")
+            elif t in ("DEST-PORT", "SRC-PORT", "IN-PORT"):
+                # A single port (1-65535) or a range "80-90".
+                ok = False
+                if v:
+                    parts = v.split("-")
+                    if len(parts) in (1, 2) and all(
+                            p.isdigit() and 1 <= int(p) <= 65535
+                            for p in parts):
+                        ok = (len(parts) == 1
+                              or int(parts[0]) <= int(parts[1]))
+                if not ok:
+                    problems.append(f"{name}: bad port value: {ln.raw}")
+            elif t == "SRC-IP":
+                try:
+                    ipaddress.ip_network(v, strict=False)
+                except ValueError:
+                    problems.append(f"{name}: bad SRC-IP value: {ln.raw}")
+            elif t == "MAC-ADDRESS":
+                if not re.fullmatch(r"([0-9A-Fa-f]{2}[:-]){5}"
+                                    r"([0-9A-Fa-f]{2})", v):
+                    problems.append(f"{name}: bad MAC address: {ln.raw}")
+            elif t in ("DEVICE-NAME", "PROTOCOL", "HOSTNAME-TYPE",
+                       "SUBNET", "CELLULAR-RADIO", "CELLULAR-CARRIER"):
+                if not v or "," in v:
+                    problems.append(f"{name}: empty value: {ln.raw}")
+            elif t in ("AND", "OR", "NOT"):
+                # Logical combinator: the value is a nested expression
+                # carried verbatim; check it is non-empty and its
+                # parentheses balance (a mangled split would break that).
+                if not v or v.count("(") != v.count(")"):
+                    problems.append(f"{name}: bad logical rule: {ln.raw}")
             elif t in ("USER-AGENT", "PROCESS-NAME"):
                 if not v:
                     problems.append(f"{name}: empty value: {ln.raw}")
