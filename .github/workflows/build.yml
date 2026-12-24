@@ -2,7 +2,7 @@ name: build-rules
 
 on:
   schedule:
-    - cron: '0 22 * * *'  # Daily 06:00 Asia/Singapore, re-registered 2026-12-09
+    - cron: '0 */6 * * *'  # Every 6 hours (UTC), changed 2026-12-24
   workflow_dispatch:
 
 permissions:
@@ -40,9 +40,6 @@ jobs:
           curl --fail -sSL -o src/service-ips/anthropic-as399358.json "https://stat.ripe.net/data/announced-prefixes/data.json?resource=AS399358"
 
       - name: Build rule sets
-        env:
-          ABUSECH_AUTH_KEY: ${{ secrets.ABUSECH_AUTH_KEY }}
-          OTX_API_KEY: ${{ secrets.OTX_API_KEY }}
         run: |
           python3 build.py
           cp dist/*.list dist/README.md dist/RELATIONS.md dist/LOSSES.md dist/regexp-rules.js .
