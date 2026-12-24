@@ -1,6 +1,6 @@
 # streaming — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/non_ip/stream.conf + List/ip/stream.conf (AGPL-3.0), minus TikTok domains; union SynlenceLab/SynlenceRule Rules/Surge/GlobalMedia/GlobalMedia.list (fetched per build)
-# Built: 2026-12-23
+# Built: 2026-12-24
 # Entries: 2371 (DOMAIN-SUFFIX: 1308, DOMAIN: 14, DOMAIN-KEYWORD: 25, DOMAIN-WILDCARD: 10, URL-REGEX: 1, USER-AGENT: 74, PROCESS-NAME: 14, IP-CIDR: 919, IP-CIDR6: 6)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,112263.com

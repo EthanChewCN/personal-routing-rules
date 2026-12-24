@@ -1,6 +1,6 @@
 # cdn — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0); union SynlenceLab/SynlenceRule Rules/Surge/Cdn/Cdn.list (fetched per build)
-# Built: 2026-12-23
+# Built: 2026-12-24
 # Entries: 4902 (DOMAIN-SUFFIX: 1415, DOMAIN: 3406, DOMAIN-KEYWORD: 20, DOMAIN-WILDCARD: 61)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1a-1791.com

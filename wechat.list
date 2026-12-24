@@ -1,6 +1,6 @@
 # wechat — Surge RULE-SET (personal-routing-rules)
 # Sources: SynlenceLab/SynlenceRule Rules/Surge/WeChat/WeChat.list (fetched per build; IP-ASN 132203 not carried — this pipeline has no IP-ASN rule type); plus hand-added WeChat Work (企业微信) entries from Tencent's official domain/IP list (res.mail.qq.com/zh_CN/wework_ip/latest.html, read 2026-12-22): wxwork.qq.com, wework.ftn.qq.com, wxworklive.com suffixes, single hosts, HTTPDNS /32s and the VOIP data-plane /20 ranges
-# Built: 2026-12-23
+# Built: 2026-12-24
 # Entries: 506 (DOMAIN-SUFFIX: 25, DOMAIN: 32, DOMAIN-KEYWORD: 233, USER-AGENT: 2, IP-CIDR: 150, IP-CIDR6: 64)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,iot-tencent.com
