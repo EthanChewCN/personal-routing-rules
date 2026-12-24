@@ -9,10 +9,10 @@
 // Required wiring in the Surge profile (see README.md):
 //
 // [Script]
-// regexp-geolocation-not-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=geolocation-!cn, engine=jsc
-// regexp-geolocation-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=geolocation-cn, engine=jsc
-// regexp-lan = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=lan, engine=jsc
-// regexp-ai-not-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=ai-!cn, engine=jsc
+// regexp-geolocation-not-cn = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=geolocation-!cn, engine=jsc
+// regexp-geolocation-cn = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=geolocation-cn, engine=jsc
+// regexp-lan = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=lan, engine=jsc
+// regexp-ai-not-cn = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=ai-!cn, engine=jsc
 //
 // [Rule]: one SCRIPT line per group, placed directly above
 // the RULE-SET line of the same set, with that set's policy:

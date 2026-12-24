@@ -10,6 +10,9 @@ import json
 import os
 import re
 import sys
+import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
 
@@ -1412,6 +1415,773 @@ def load_geonotcn_extra(geoip, tail_nets):
     return dom_lines, ip_lines, stages, other_lines
 
 
+# ---------------------------------------------------------------- behavior-security (set 17)
+#
+# A single REJECT set: behavior analysis (telemetry / data-collection /
+# SDK nodes) + security IOCs (malware C&C, phishing, scam, backdoor,
+# botnet, Pegasus, quarantine). NO ads (ad-blocking lists are prone to
+# false positives) and NO adult content, by Chew's word (2026-12-24).
+#
+# Sources, all fetched fresh on each build:
+#   * Aegis BehaviorDomain + 7 block lists (Thoseyearsbrian/Aegis,
+#     archived 2026-12-04 — a frozen snapshot, already Surge format).
+#   * ESET malware-ioc (155 families): network IOCs parsed out of each
+#     family's README.adoc (Network / C&C sections only) plus the
+#     domain/url/ip attributes of the MISP JSON event files.
+#   * abuse.ch: URLhaus recent URLs (v1 API) + ThreatFox recent IOCs
+#     (get_iocs, 7 days) + Feodo Tracker C2 IP blocklist (public CSV).
+#     Needs ABUSECH_AUTH_KEY in the environment (GitHub Secret).
+#   * OpenPhish public feed (300 URLs, no key).
+#   * Destroylist Primary Content (HTTP content-verified phishing
+#     domains, no key) — the chosen Destroylist tier, NOT Primary Live,
+#     NOT full Primary, NOT Community.
+#   * OTX subscribed pulses (AlienVault). Needs OTX_API_KEY in the
+#     environment (GitHub Secret).
+#   * FireHOL blocklist-ipsets (level1 + C2 tracker + cybercrime).
+#   * MISP misp-warninglists as a false-positive filter (known-good
+#     domains/IPs are stripped; see load_warninglists).
+#
+# A fetch failure aborts the build rather than emitting a silently
+# thinner set (same rule as the other loaders). A missing API key is
+# different: it is a deployment concern, so the source is skipped with
+# an ANOMALIES entry and a REPORT note instead of aborting the build.
+
+def _fetch_text(url, timeout=60):
+    """Fetch a URL as text. Retries 429 / 5xx with exponential backoff
+    (5s, 10s, 20s, 40s): the ESET loader alone makes ~200 requests to
+    raw.githubusercontent.com, and GitHub rate-limits bursts. Other
+    errors fail immediately, as before."""
+    last = None
+    for attempt in range(5):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as r:
+                return r.read().decode("utf-8", errors="replace")
+        except urllib.error.HTTPError as e:
+            last = e
+            if e.code in (429, 500, 502, 503, 504) and attempt < 4:
+                time.sleep(5 * (2 ** attempt))
+                continue
+            raise
+        except urllib.error.URLError as e:
+            last = e
+            if attempt < 4:
+                time.sleep(5 * (2 ** attempt))
+                continue
+            raise
+    raise last
+
+
+def _fetch_json(url, timeout=60):
+    return json.loads(_fetch_text(url, timeout))
+
+
+def _dedefang(s):
+    """Lowercase + undo common IOC defanging ([.] / (.) / [dot], hxxp).
+    Also normalizes Unicode dashes to '-' and strips zero-width
+    characters: some sources carry a punycode domain whose '--' was
+    mangled into an em-dash + zero-width space (e.g. 'update.xn—\u200b6frz82g'
+    is really 'update.xn--6frz82g')."""
+    s = s.strip().lower()
+    # '--' is smart-converted to an em-dash (plus an optional
+    # zero-width space) by some editors/copy paths, so an em-dash in
+    # a domain is a mangled '--' — restore it as two hyphens. This
+    # is what turns 'update.xn—\u200b6frz82g' back into the real
+    # punycode 'update.xn--6frz82g'. Other dash forms are a mangled
+    # single hyphen.
+    s = s.replace("—", "--").replace("―", "--")
+    for u in ("‐", "‑", "‒", "–", "−", "﹘", "﹣", "－"):
+        s = s.replace(u, "-")
+    for z in ("​", "‌", "‍", "﻿"):
+        s = s.replace(z, "")
+    s = s.replace("[.]", ".").replace("(.)", ".").replace("[dot]", ".")
+    s = re.sub(r"^hxxps?://", "http://", s)
+    return s
+
+
+def _clean_host_token(tok):
+    """Normalize one candidate token to a bare hostname or IP string.
+    Handles backtick/plus wrappers, hxxp URLs, host:port/path forms.
+    Returns '' when nothing usable remains."""
+    t = tok.strip().strip("`+").strip()
+    if not t:
+        return ""
+    t = _dedefang(t)
+    t = t.strip("`'\"()[]{}<>.,;")
+    if "://" in t:
+        try:
+            host = urllib.parse.urlparse(t).hostname
+        except ValueError:
+            return ""
+        if not host:
+            return ""
+        t = host
+    else:
+        t = t.split("/")[0].split(":")[0]
+    return t.strip().rstrip(".").lower()
+
+
+def _host_from_url(url):
+    """Hostname (no port) from a URL string, or ''."""
+    u = _dedefang(url)
+    if "://" not in u:
+        u = "http://" + u
+    try:
+        host = urllib.parse.urlparse(u).hostname
+    except ValueError:
+        return ""
+    return (host or "").strip().rstrip(".").lower()
+
+
+def _domain_or_ip(host):
+    """('domain', value) / ('ip', value) / None for a bare host string.
+    A genuine Unicode IDN is converted to its punycode ASCII form."""
+    if not host:
+        return None
+    try:
+        return ("ip", str(ipaddress.ip_address(host)))
+    except ValueError:
+        pass
+    if DOMAIN_RE.match(host) and "." in host:
+        return ("domain", host)
+    try:
+        ascii_host = host.encode("idna").decode("ascii").lower()
+    except (UnicodeError, ValueError):
+        return None
+    if DOMAIN_RE.match(ascii_host) and "." in ascii_host:
+        return ("domain", ascii_host)
+    return None
+
+
+def _lines_for_host(host, domain_type="DOMAIN-SUFFIX"):
+    """Surge lines for one host: a domain becomes domain_type, an IP
+    becomes a /32 (or /128) IP-CIDR line."""
+    got = _domain_or_ip(host)
+    if got is None:
+        return []
+    kind, value = got
+    if kind == "ip":
+        ip = ipaddress.ip_address(value)
+        return [Line("IP-CIDR" if ip.version == 4 else "IP-CIDR6",
+                     f"{value}/{32 if ip.version == 4 else 128}")]
+    return [Line(domain_type, value)]
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        raise RuntimeError("redirect refused, verify the endpoint")
+
+
+def _auth_request(url, key, header, data=None, method=None):
+    """Request carrying an API key as a header, redirects disabled."""
+    req = urllib.request.Request(url, data=data,
+                                 method=method or ("POST" if data else "GET"))
+    req.add_header(header, key)
+    if data:
+        req.add_header("Content-Type", "application/json")
+    return req
+
+
+def _open_noredirect(req, timeout=60):
+    return urllib.request.build_opener(_NoRedirect()).open(req, timeout=timeout)
+
+
+# --- Aegis (already Surge format; strip trailing '# comment' first,
+# --- because a comment may itself contain a comma) ---
+
+AEGIS_BASE = ("https://raw.githubusercontent.com/Thoseyearsbrian/Aegis/"
+              "main/rules")
+AEGIS_BEHAVIOR = "BehaviorDomain"
+AEGIS_BLOCKS = ["Backdoor_Block", "Botnet_Block", "Malware_IOC_Block",
+                "Pegasus_Block", "Phishing_Block", "Scam_Block",
+                "Quarantine_Block"]
+
+
+def load_aegis(name):
+    url = f"{AEGIS_BASE}/{name}.list"
+    lines = []
+    for raw in _fetch_text(url).splitlines():
+        t = raw.split("#", 1)[0].strip()
+        if not t:
+            continue
+        ln = parse_sukka_line(t)
+        if ln is None or not ln.value:
+            continue
+        if ln.type in ("DOMAIN", "DOMAIN-SUFFIX"):
+            # Aegis files can carry a mangled punycode domain (e.g.
+            # 'update.xn—\u200b6frz82g' for InvisiMole, really
+            # 'update.xn--6frz82g'); normalize the value before use.
+            # No dot is required here: Aegis carries a few single-label
+            # values (e.g. 'smoke') that the original pipeline kept and
+            # verify accepts, so only the shape is checked.
+            v = _dedefang(ln.value)
+            if not DOMAIN_RE.match(v):
+                # Genuine Unicode IDN: convert to punycode.
+                try:
+                    v = v.encode("idna").decode("ascii").lower()
+                except (UnicodeError, ValueError):
+                    v = ""
+                if not DOMAIN_RE.match(v):
+                    ANOMALIES.append(
+                        f"Aegis {name}: dropped unparseable domain "
+                        f"value {ln.value!r}")
+                    continue
+            ln = Line(ln.type, v, ln.rest)
+        elif ln.type in ("DOMAIN-KEYWORD", "DOMAIN-WILDCARD"):
+            ln = Line(ln.type, _dedefang(ln.value), ln.rest)
+        lines.append(ln)
+    if not lines:
+        raise SystemExit(f"Aegis {name} fetch parsed zero rules")
+    return lines
+
+
+# --- ESET malware-ioc ---
+
+def _eset_network_text(text):
+    """Text of the AsciiDoc sections whose heading — or any ancestor
+    heading — mentions network or C&C. Sample filenames, hashes and
+    blog URLs live in other sections and must never leak in here."""
+    out, buf, stack = [], [], []
+
+    def in_scope():
+        return any(("network" in h or "c&c" in h) for _lvl, h in stack)
+
+    for ln in text.splitlines():
+        m = re.match(r"^(=+)\s+(.*)$", ln)
+        if m:
+            if buf:
+                out.append("\n".join(buf))
+            buf = []
+            level = len(m.group(1))
+            heading = m.group(2).strip().lower()
+            while stack and stack[-1][0] >= level:
+                stack.pop()
+            stack.append((level, heading))
+            continue
+        if in_scope():
+            buf.append(ln)
+    if buf:
+        out.append("\n".join(buf))
+    return "\n".join(out)
+
+
+def _extract_eset_indicators(body):
+    """Domains + IPs out of one Network/C&C section body: backtick
+    spans, defanged-domain tokens, hxxp URLs, bare IPv4 literals.
+    Every candidate is validated (DOMAIN_RE / ipaddress) before it is
+    accepted, so table headers, provider names and prose drop out."""
+    doms, ips = set(), set()
+    candidates = re.findall(r"`([^`]+)`", body)
+    candidates += re.findall(
+        r"[A-Za-z0-9._\[\]()\-]+(?:\[.\][A-Za-z0-9._\[\]()\-]+)+", body)
+    candidates += re.findall(r"hxxps?://[^\s`|]+", body)
+    candidates += re.findall(r"\b(?:\d{1,3}\.){3}\d{1,3}\b", body)
+    for tok in candidates:
+        got = _domain_or_ip(_clean_host_token(tok))
+        if got is None:
+            continue
+        kind, value = got
+        (ips if kind == "ip" else doms).add(value)
+    return doms, ips
+
+
+def _extract_misp_indicators(data):
+    """domain / hostname / url / uri / ip-src / ip-dst / domain|ip
+    attributes out of one ESET MISP JSON event file."""
+    doms, ips = set(), set()
+    if isinstance(data, dict) and isinstance(data.get("response"), list):
+        data = data["response"][0] if data["response"] else {}
+    event = data.get("Event", {}) if isinstance(data, dict) else {}
+    for attr in event.get("Attribute", []) or []:
+        t, v = attr.get("type"), (attr.get("value") or "").strip()
+        if not t or not v:
+            continue
+        if t in ("domain", "hostname"):
+            got = _domain_or_ip(_clean_host_token(_dedefang(v)))
+            if got and got[0] == "domain":
+                doms.add(got[1])
+        elif t in ("url", "uri"):
+            got = _domain_or_ip(_host_from_url(v))
+            if got is not None:
+                (ips if got[0] == "ip" else doms).add(got[1])
+        elif t in ("ip-src", "ip-dst"):
+            got = _domain_or_ip(_clean_host_token(v))
+            if got and got[0] == "ip":
+                ips.add(got[1])
+        elif t == "domain|ip":
+            for part in v.split("|"):
+                got = _domain_or_ip(_clean_host_token(_dedefang(part)))
+                if got is not None:
+                    (ips if got[0] == "ip" else doms).add(got[1])
+    return doms, ips
+
+
+def load_eset():
+    """ESET malware-ioc network IOCs. Enumerates the family README.adoc
+    files via the GitHub API tree (default branch master), parses the
+    Network / C&C sections of each, and adds the MISP JSON event
+    attributes. Returns (lines, stats)."""
+    tree = _fetch_json(
+        "https://api.github.com/repos/eset/malware-ioc/git/trees/"
+        "master?recursive=1")
+    readmes = [t["path"] for t in tree.get("tree", [])
+               if t["path"].endswith("README.adoc")
+               and "/" in t["path"]]
+    misp = [t["path"] for t in tree.get("tree", [])
+            if "misp" in t["path"].lower()
+            and t["path"].endswith(".json")]
+    if not readmes:
+        raise SystemExit("ESET malware-ioc tree parsed zero README.adoc")
+    doms, ips = set(), set()
+    n_readme = n_misp = 0
+    for path in readmes:
+        text = _fetch_text(
+            "https://raw.githubusercontent.com/eset/malware-ioc/master/"
+            + path)
+        d, i = _extract_eset_indicators(_eset_network_text(text))
+        doms |= d
+        ips |= i
+        n_readme += 1
+    for path in misp:
+        try:
+            data = _fetch_json(
+                "https://raw.githubusercontent.com/eset/malware-ioc/master/"
+                + path)
+        except (ValueError, urllib.error.URLError):
+            ANOMALIES.append(f"ESET MISP file unparsable, skipped: {path}")
+            continue
+        d, i = _extract_misp_indicators(data)
+        doms |= d
+        ips |= i
+        n_misp += 1
+    lines = [Line("DOMAIN-SUFFIX", d) for d in sorted(doms)]
+    for ip in sorted(ips):
+        v = ipaddress.ip_address(ip)
+        lines.append(Line("IP-CIDR" if v.version == 4 else "IP-CIDR6",
+                          f"{ip}/{32 if v.version == 4 else 128}"))
+    stats = {"readmes": n_readme, "misp_files": n_misp,
+             "domains": len(doms), "ips": len(ips)}
+    return lines, stats
+
+
+# --- OpenPhish (public feed: one phishing URL per line) ---
+
+def load_openphish():
+    lines = []
+    for raw in _fetch_text(
+            "https://raw.githubusercontent.com/openphish/public_feed/main/"
+            "feed.txt").splitlines():
+        u = raw.strip()
+        if not u:
+            continue
+        # URL-derived hosts are exact DOMAIN matches: the host is one
+        # phishing page, and a DOMAIN-SUFFIX would also block every
+        # other page that shares the host (e.g. a whole platform).
+        lines.extend(_lines_for_host(_host_from_url(u),
+                                     domain_type="DOMAIN"))
+    if not lines:
+        raise SystemExit("OpenPhish feed parsed zero hosts")
+    return lines
+
+
+# --- Destroylist Primary Content (HTTP content-verified phishing domains) ---
+
+def load_destroylist_content():
+    lines = []
+    for raw in _fetch_text(
+            "https://raw.githubusercontent.com/phishdestroy/destroylist/"
+            "main/dns/content_active.txt").splitlines():
+        d = raw.strip().lower()
+        if d and DOMAIN_RE.match(d) and "." in d:
+            lines.append(Line("DOMAIN-SUFFIX", d))
+    if not lines:
+        raise SystemExit("Destroylist Primary Content parsed zero domains")
+    return lines
+
+
+# --- abuse.ch: URLhaus recent + ThreatFox recent + Feodo blocklist ---
+#
+# The Auth-Key comes from the ABUSECH_AUTH_KEY environment variable
+# (GitHub Secret on the daily build). Two verified API facts
+# (2026-12-24): URLhaus v1 query endpoints want form-encoded POST
+# bodies (JSON posts return an empty 200), and the ThreatFox API lives
+# at https://threatfox-api.abuse.ch/api/v1/ (a single endpoint, the
+# query in the JSON body) — not /v1/ioc/. The v2 file exports need the
+# key in the URL path and are NOT used here.
+
+ABUSECH_KEY = os.environ.get("ABUSECH_AUTH_KEY", "").strip()
+
+
+def load_urlhaus_recent():
+    """Most recent 1000 URLhaus malware-distribution URLs (GET
+    /v1/urls/recent/). Hosts become exact DOMAIN lines (see OpenPhish
+    for why not DOMAIN-SUFFIX) or /32 IP-CIDR lines."""
+    if not ABUSECH_KEY:
+        ANOMALIES.append("ABUSECH_AUTH_KEY not set — URLhaus skipped")
+        return [], {"urls": 0, "hosts": 0}
+    req = _auth_request("https://urlhaus-api.abuse.ch/v1/urls/recent/",
+                        ABUSECH_KEY, "Auth-Key")
+    with _open_noredirect(req) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    if data.get("query_status") != "ok":
+        raise SystemExit(f"URLhaus recent query failed: {data}")
+    lines, hosts = [], set()
+    for entry in data.get("urls", []) or []:
+        host = (entry.get("host") or "").strip().lower()
+        if not host:
+            host = _host_from_url(entry.get("url", ""))
+        if host:
+            hosts.add(host)
+            lines.extend(_lines_for_host(host, domain_type="DOMAIN"))
+    return lines, {"urls": len(data.get("urls", [])), "hosts": len(hosts)}
+
+
+def load_threatfox_recent(days=7):
+    """ThreatFox IOCs from the last `days` days (POST get_iocs).
+    ip:port -> /32, domain -> DOMAIN-SUFFIX, url -> exact DOMAIN host.
+    Hashes are not expressible as Surge rules and are counted as
+    skipped, not silently dropped."""
+    if not ABUSECH_KEY:
+        ANOMALIES.append("ABUSECH_AUTH_KEY not set — ThreatFox skipped")
+        return [], {"iocs": 0, "hashes_skipped": 0}
+    payload = json.dumps({"query": "get_iocs", "days": days}).encode()
+    req = _auth_request("https://threatfox-api.abuse.ch/api/v1/",
+                        ABUSECH_KEY, "Auth-Key", data=payload)
+    with _open_noredirect(req) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    if data.get("query_status") != "ok":
+        raise SystemExit(f"ThreatFox get_iocs failed: {data}")
+    lines, n_hash = [], 0
+    for item in data.get("data", []) or []:
+        ioc, typ = (item.get("ioc") or "").strip(), item.get("ioc_type")
+        if not ioc:
+            continue
+        if typ == "ip:port":
+            lines.extend(_lines_for_host(ioc.split(":")[0],
+                                         domain_type="DOMAIN"))
+        elif typ == "domain":
+            got = _domain_or_ip(_clean_host_token(_dedefang(ioc)))
+            if got and got[0] == "domain":
+                lines.append(Line("DOMAIN-SUFFIX", got[1]))
+        elif typ == "url":
+            lines.extend(_lines_for_host(_host_from_url(ioc),
+                                         domain_type="DOMAIN"))
+        elif typ and typ.endswith("_hash"):
+            n_hash += 1
+        else:
+            ANOMALIES.append(f"ThreatFox ioc_type unhandled, skipped: "
+                             f"{typ} {ioc[:60]}")
+    return lines, {"iocs": len(data.get("data", [])),
+                   "hashes_skipped": n_hash}
+
+
+def load_feodo():
+    """Feodo Tracker Botnet C2 IP blocklist (public CSV, no key).
+    Rows: "first_seen","dst_ip","dst_port","c2_status","last_online",
+    "malware". All rows are kept, online or offline — blocking an
+    offline C2 IP is harmless and it may come back."""
+    lines = []
+    text = _fetch_text(
+        "https://feodotracker.abuse.ch/downloads/ipblocklist.csv")
+    for row in text.splitlines():
+        t = row.strip()
+        if not t or t.startswith("#"):
+            continue
+        parts = [p.strip().strip('"') for p in t.split(",")]
+        if len(parts) < 2 or not parts[0][:4].isdigit():
+            continue
+        got = _domain_or_ip(parts[1])
+        if got and got[0] == "ip":
+            lines.append(Line("IP-CIDR", f"{got[1]}/32"))
+    return lines
+
+
+# --- OTX subscribed pulses ---
+#
+# The OTX key comes from the OTX_API_KEY environment variable (GitHub
+# Secret on the daily build). One call lists the subscribed pulses
+# with their indicators inline.
+
+OTX_KEY = os.environ.get("OTX_API_KEY", "").strip()
+
+
+def load_otx():
+    if not OTX_KEY:
+        ANOMALIES.append("OTX_API_KEY not set — OTX skipped")
+        return [], {"pulses": 0, "indicators": 0, "skipped": 0}
+    req = _auth_request(
+        "https://otx.alienvault.com/api/v1/pulses/subscribed?limit=100",
+        OTX_KEY, "X-OTX-API-KEY")
+    with _open_noredirect(req) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    lines, n_ind, n_skip = [], 0, 0
+    results = data.get("results", []) or []
+    for pulse in results:
+        for ind in pulse.get("indicators", []) or []:
+            n_ind += 1
+            t, v = ind.get("type"), (ind.get("indicator") or "").strip()
+            if not t or not v:
+                n_skip += 1
+                continue
+            if t in ("domain", "hostname"):
+                got = _domain_or_ip(_clean_host_token(_dedefang(v)))
+                if got and got[0] == "domain":
+                    lines.append(Line("DOMAIN-SUFFIX", got[1]))
+                else:
+                    n_skip += 1
+            elif t in ("URL", "url"):
+                got = _domain_or_ip(_host_from_url(v))
+                if got is None:
+                    n_skip += 1
+                elif got[0] == "ip":
+                    lines.append(Line("IP-CIDR", f"{got[1]}/32"))
+                else:
+                    lines.append(Line("DOMAIN", got[1]))
+            elif t == "IPv4":
+                got = _domain_or_ip(_clean_host_token(v))
+                if got and got[0] == "ip":
+                    lines.append(Line("IP-CIDR", f"{got[1]}/32"))
+                else:
+                    n_skip += 1
+            else:
+                n_skip += 1
+    return lines, {"pulses": len(results), "indicators": n_ind,
+                   "skipped": n_skip}
+
+
+# --- FireHOL blocklist-ipsets (IP-only) ---
+
+FIREHOL_BASE = ("https://raw.githubusercontent.com/firehol/"
+                "blocklist-ipsets/master")
+# level1: "maximum protection with minimum false positives" (dshield,
+# feodo, fullbogons, spamhaus_drop). C2 tracker and cybercrime add
+# the botnet-C2 IPs. level2/3/4, anonymous and proxies are NOT used:
+# broader, higher false-positive risk, and proxy/Tor ranges are not
+# threats.
+FIREHOL_FILES = ["firehol_level1.netset", "c2_tracker.ipset",
+                 "cybercrime.ipset"]
+
+
+def load_firehol():
+    """IP-CIDR lines. Any range that is not globally routable is
+    dropped — level1 carries the fullbogons list, which includes
+    10/8, 172.16/12, 192.168/16, 127/8 and 169.254/16; shipping those
+    as REJECT would break LAN, loopback and link-local outright.
+    (100.64/10 CGNAT — the Tailscale range — is dropped by the same
+    test.) Returns (lines, stats)."""
+    nets, raw = [], 0
+    for fn in FIREHOL_FILES:
+        for line in _fetch_text(f"{FIREHOL_BASE}/{fn}").splitlines():
+            t = line.strip()
+            if not t or t.startswith("#"):
+                continue
+            raw += 1
+            try:
+                nets.append(ipaddress.ip_network(t, strict=False))
+            except ValueError:
+                ANOMALIES.append(f"unparsable FireHOL range in {fn}: {t}")
+    kept = [n for n in nets if n.is_global]
+    dropped = len(nets) - len(kept)
+    collapsed = _collapse(kept)
+    lines = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6", str(n))
+             for n in collapsed]
+    return lines, {"raw": raw, "non_global_dropped": dropped,
+                   "collapsed": len(collapsed)}
+
+
+# --- MISP warninglists (false-positive filter) ---
+#
+# Only lists whose entries are known-good values are used, and only
+# the kinds that are safe to filter against:
+#   * domain lists: google / apple-domains / microsoft hostnames,
+#     bank websites, CRL hostnames, Cisco top-10k domains.
+#   * IP lists: Apple, Google Gmail sending IPs, CRL IPs (small,
+#     genuinely known-good ranges).
+# Deliberately NOT used: the cloud/CDN CIDR lists (akamai, cloudflare,
+# aws, hetzner, ...) — C2 servers live on cloud VPSes, so filtering
+# our IPs against them would gut the C2 coverage; and dynamic-dns —
+# its provider domains would wrongly filter phishing subdomains of
+# those providers. The top-1M lists (21-34 MB each) are too heavy to
+# fetch per build; top-10k covers the platforms that matter.
+
+MISP_WARN_DOMAIN_LISTS = ["cisco_top10k", "google", "apple-domains",
+                          "microsoft", "bank-website", "crl-hostname"]
+MISP_WARN_IP_LISTS = ["apple-ipv4", "apple-ipv6",
+                      "google-gmail-sending-ips", "crl-ip"]
+MISP_BASE = ("https://raw.githubusercontent.com/MISP/misp-warninglists/"
+             "main/lists")
+
+
+def load_warninglists():
+    """(whitelisted domains, whitelisted networks). A leading '.' on a
+    list entry means suffix semantics in MISP — the dot is stripped
+    and the bare domain is whitelisted."""
+    wl_domains, wl_nets = set(), []
+    for name in MISP_WARN_DOMAIN_LISTS:
+        data = _fetch_json(f"{MISP_BASE}/{name}/list.json")
+        for v in data.get("list", []) or []:
+            d = str(v).strip().lower().lstrip(".")
+            if d and DOMAIN_RE.match(d) and "." in d:
+                wl_domains.add(d)
+    for name in MISP_WARN_IP_LISTS:
+        data = _fetch_json(f"{MISP_BASE}/{name}/list.json")
+        for v in data.get("list", []) or []:
+            try:
+                wl_nets.append(ipaddress.ip_network(str(v).strip(),
+                                                    strict=False))
+            except ValueError:
+                continue
+    return wl_domains, wl_nets
+
+
+def apply_warninglists(lines, wl_domains, wl_nets):
+    """Strip entries that would block known-good domains/IPs:
+    (1) our value exactly equals a whitelisted domain;
+    (2) our DOMAIN-SUFFIX is a parent suffix of a whitelisted domain
+        (it would block known-good hosts underneath it);
+    (3) our IP range overlaps a whitelisted network (the overlapping
+        part is subtracted, the rest kept).
+    Returns (kept lines, (n_exact, n_cover, n_ip))."""
+    wl_parents = set()
+    for d in wl_domains:
+        wl_parents.update(parents_of(d))
+    kept, n_exact, n_cover, n_ip = [], 0, 0, 0
+    for ln in lines:
+        if ln.type in ("DOMAIN", "DOMAIN-SUFFIX"):
+            if ln.value in wl_domains:
+                n_exact += 1
+                continue
+            if ln.type == "DOMAIN-SUFFIX" and ln.value in wl_parents:
+                n_cover += 1
+                continue
+            kept.append(ln)
+        elif ln.type in ("IP-CIDR", "IP-CIDR6"):
+            try:
+                net = ipaddress.ip_network(ln.value)
+            except ValueError:
+                kept.append(ln)
+                continue
+            rem = nets_difference([net], wl_nets)
+            if not rem:
+                n_ip += 1
+                continue
+            if len(rem) == 1 and rem[0] == net:
+                kept.append(ln)
+            else:
+                n_ip += 1
+                for n in rem:
+                    kept.append(Line(ln.type, str(n)))
+        else:
+            kept.append(ln)
+    return kept, (n_exact, n_cover, n_ip)
+
+
+def build_behavior_security():
+    """Fetch every source, union, filter, dedupe. Returns the final
+    lines; stage counts land in REPORT['behavior_security']."""
+    stages = {}
+
+    aegis_lines = []
+    for name in [AEGIS_BEHAVIOR] + AEGIS_BLOCKS:
+        ls = load_aegis(name)
+        stages[f"Aegis {name}"] = len(ls)
+        aegis_lines.extend(ls)
+
+    eset_lines, eset_stats = load_eset()
+    stages["ESET malware-ioc"] = (f"{len(eset_lines)} "
+                                  f"({eset_stats['readmes']} READMEs + "
+                                  f"{eset_stats['misp_files']} MISP files; "
+                                  f"{eset_stats['domains']} domains, "
+                                  f"{eset_stats['ips']} IPs)")
+
+    openphish = load_openphish()
+    stages["OpenPhish"] = len(openphish)
+
+    destroylist = load_destroylist_content()
+    stages["Destroylist Primary Content"] = len(destroylist)
+
+    urlhaus, urlhaus_stats = load_urlhaus_recent()
+    stages["URLhaus recent"] = (f"{len(urlhaus)} "
+                                f"({urlhaus_stats['urls']} URLs, "
+                                f"{urlhaus_stats['hosts']} hosts)")
+
+    threatfox, tf_stats = load_threatfox_recent()
+    stages["ThreatFox (7d)"] = (f"{len(threatfox)} "
+                               f"({tf_stats['iocs']} IOCs, "
+                               f"{tf_stats['hashes_skipped']} hashes skipped)")
+
+    feodo = load_feodo()
+    stages["Feodo ipblocklist"] = len(feodo)
+
+    firehol, fh_stats = load_firehol()
+    stages["FireHOL"] = (f"{len(firehol)} "
+                        f"(raw {fh_stats['raw']}, non-global dropped "
+                        f"{fh_stats['non_global_dropped']}, collapsed "
+                        f"{fh_stats['collapsed']})")
+
+    otx, otx_stats = load_otx()
+    stages["OTX subscribed pulses"] = (f"{len(otx)} "
+                                      f"({otx_stats['pulses']} pulses, "
+                                      f"{otx_stats['indicators']} indicators, "
+                                      f"{otx_stats['skipped']} skipped)")
+
+    all_lines = (aegis_lines + eset_lines + openphish + destroylist
+                 + urlhaus + threatfox + feodo + firehol + otx)
+    stages["union (before filter)"] = len(all_lines)
+
+    wl_domains, wl_nets = load_warninglists()
+    stages["warninglists"] = (f"{len(wl_domains)} domains, "
+                             f"{len(wl_nets)} networks")
+    # Attribute the exact-match drops to their source, so the filter
+    # stays auditable instead of a single opaque number.
+    per_source = {"Aegis": aegis_lines, "ESET": eset_lines,
+                  "OpenPhish": openphish, "Destroylist": destroylist,
+                  "URLhaus": urlhaus, "ThreatFox": threatfox,
+                  "Feodo": feodo, "FireHOL": firehol, "OTX": otx}
+    for label, ls in per_source.items():
+        n = sum(1 for ln in ls
+                if ln.type in ("DOMAIN", "DOMAIN-SUFFIX")
+                and ln.value in wl_domains)
+        if n:
+            stages[f"warninglists exact-match in {label}"] = n
+    filtered, (n_exact, n_cover, n_ip) = apply_warninglists(
+        all_lines, wl_domains, wl_nets)
+    stages["warninglists filtered"] = (f"exact {n_exact}, suffix-covers "
+                                      f"{n_cover}, ip-overlap {n_ip}")
+    stages["after filter"] = len(filtered)
+
+    # Drop non-global IPs from ANY source (ESET/ThreatFox can carry a
+    # private C2 address such as 192.168.0.53/32 from a malware config;
+    # a private/reserved range can never be a real external threat, and
+    # shipping it would only risk confusion with LAN/loopback/CGNAT).
+    # FireHOL already filters its own, this is the backstop for the rest.
+    kept, n_nonglobal = [], 0
+    for ln in filtered:
+        if ln.type in ("IP-CIDR", "IP-CIDR6"):
+            if not ipaddress.ip_network(ln.value).is_global:
+                n_nonglobal += 1
+                continue
+        kept.append(ln)
+    stages["non-global IPs dropped"] = n_nonglobal
+    filtered = kept
+
+    # IP dedup: collapse overlapping/adjacent ranges (a covered /32
+    # inside a larger range disappears; adjacent /25s merge).
+    ip_lines = [ln for ln in filtered
+                if ln.type in ("IP-CIDR", "IP-CIDR6")]
+    dom_lines = [ln for ln in filtered
+                 if ln.type not in ("IP-CIDR", "IP-CIDR6")]
+    collapsed_nets = _collapse([ipaddress.ip_network(ln.value)
+                                for ln in ip_lines])
+    ip_collapsed = [Line("IP-CIDR" if n.version == 4 else "IP-CIDR6",
+                         str(n)) for n in collapsed_nets]
+    stages["ip collapse"] = f"{len(ip_lines)} -> {len(ip_collapsed)}"
+
+    final = cleanup(dom_lines + ip_collapsed)
+    stages["final (after cleanup)"] = len(final)
+    REPORT["behavior_security"] = stages
+    return final
+
+
 def build_sets(geoip):
     # 16: lan = DLC private + geoip PRIVATE. Built first (registration
     # order in FINAL is irrelevant to the output) because the IP tails
@@ -1791,12 +2561,34 @@ def build_sets(geoip):
         "(CC BY-SA 4.0), minus the service sets' IP ranges",
         losses15, conv15)
 
+    # 17: behavior-security — behavior analysis + security IOCs, REJECT.
+    # Independent of the other 16 sets: it is NOT subtracted from the
+    # geolocation aggregates and is NOT part of the service-set union,
+    # because it is a different policy (REJECT) evaluated first, not a
+    # routing set. Overlap with the other sets is expected and harmless
+    # (first match wins: the REJECT fires before any routing rule).
+    reg("behavior-security", build_behavior_security(),
+        "behavior analysis: Thoseyearsbrian/Aegis BehaviorDomain.list "
+        "(archived 2026-12-04, frozen snapshot); security: Aegis 7 block "
+        "lists (Backdoor_Block, Botnet_Block, Malware_IOC_Block, "
+        "Pegasus_Block, Phishing_Block, Scam_Block, Quarantine_Block) + "
+        "ESET malware-ioc network IOCs (README.adoc Network/C&C sections "
+        "and MISP JSON attributes) + abuse.ch URLhaus recent URLs and "
+        "ThreatFox recent IOCs (7d, needs ABUSECH_AUTH_KEY) + Feodo "
+        "Tracker C2 IP blocklist + OpenPhish public feed + Destroylist "
+        "Primary Content (HTTP content-verified phishing domains) + OTX "
+        "subscribed pulses (needs OTX_API_KEY) + FireHOL level1 / C2 "
+        "tracker / cybercrime IP blocklists; false-positive filter: MISP "
+        "misp-warninglists (known-good domains/IPs stripped). NO ads, NO "
+        "adult content, by Chew's word (2026-12-24)")
+
 # ---------------------------------------------------------------- output
 
 DISPLAY_ORDER = ["lan", "crypto", "tiktok", "cdn", "ai-!cn",
                  "apple-cn", "apple-cdn", "apple", "microsoft-cdn",
                  "microsoft-cn", "microsoft", "download", "streaming",
-                 "wechat", "geolocation-!cn", "geolocation-cn"]
+                 "wechat", "geolocation-!cn", "geolocation-cn",
+                 "behavior-security"]
 FILENAMES = {n: n + ".list" for n in DISPLAY_ORDER}
 
 
@@ -1897,7 +2689,7 @@ def write_relations():
             cls = classify(ah, len(FINAL[a]), bh, len(FINAL[b]))
             rows.append((a, b, ah, bh, cls))
     with open(os.path.join(DIST, "RELATIONS.md"), "w", encoding="utf-8") as f:
-        f.write("# Pairwise relationships between the 16 sets\n\n")
+        f.write("# Pairwise relationships between the 17 sets\n\n")
         f.write(f"Computed from the actual output files on {BUILD_DATE}. Two entries "
                 "count as intersecting when they are identical, when one domain is "
                 "covered by the other's DOMAIN-SUFFIX, or when two IP networks "
@@ -1922,7 +2714,7 @@ if you want it.
 
 Built {date} by `build.py`; regenerated from upstream on each build.
 
-## The 16 sets
+## The 17 sets
 
 | # | File | Contents | Sources |
 |---|---|---|---|
@@ -1942,6 +2734,14 @@ Built {date} by `build.py`; regenerated from upstream on each build.
 | 14 | wechat.list | WeChat and WeChat Work (企业微信) domains + IPs | SynlenceRule `WeChat` + Tencent official WeChat Work list |
 | 15 | geolocation-!cn.list | Everything non-CN not already covered by the service sets, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus the service sets; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus the service sets, IPs under the same tail discipline); + SynlenceRule `Global`; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
 | 16 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus the service sets + geoip `CN`; + SynlenceRule `China` |
+| 17 | behavior-security.list | Behavior analysis (telemetry / data-collection / SDK nodes) + security IOCs (malware C&C, phishing, scam, backdoor, botnet, Pegasus, quarantine) — REJECT, evaluated first | Aegis `BehaviorDomain` + 7 block lists; ESET `malware-ioc`; abuse.ch URLhaus + ThreatFox + Feodo; OpenPhish; Destroylist `Primary Content`; OTX subscribed pulses; FireHOL level1 / C2 tracker / cybercrime; MISP warninglists as false-positive filter |
+
+`behavior-security` is a different kind of set from the other 16: it is a
+REJECT set, not a routing set. It goes **first** in `[Rule]` (see below),
+so a request to a telemetry node or a malicious host is rejected before
+any routing rule sees it. Overlap with the other sets is expected and
+harmless — first match wins, and the REJECT fires first. It carries no
+ads and no adult content by design.
 
 Two sets carry IP tails built from officially published ranges, each
 with geoip `CN` / `PRIVATE` and the ranges of every IP-carrying set
@@ -2000,6 +2800,7 @@ rules behind it:
 ## Recommended [Rule] order
 
 ```
+RULE-SET,https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/behavior-security.list,REJECT
 RULE-SET,https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/lan.list,<policy>
 RULE-SET,...,crypto.list,<policy>
 RULE-SET,...,tiktok.list,<policy>
@@ -2080,6 +2881,7 @@ every entry and which route it took.
 - Proxy lists in `geolocation-!cn`: [ACL4SSR/ACL4SSR](https://github.com/ACL4SSR/ACL4SSR) `Clash/ProxyLite.list` + `Clash/ProxyGFWlist.list` and [dler-io/Rules](https://github.com/dler-io/Rules) `Clash/Provider/Proxy.yaml`, fetched per build and unioned with DLC — domains minus sets 1-12 like the DLC base; IPs minus geoip `CN` / `PRIVATE` and the IP ranges of `lan` and sets 1-12 and the service tail, normalised to no `no-resolve`.
 - SynlenceRule lists: [SynlenceLab/SynlenceRule](https://github.com/SynlenceLab/SynlenceRule) — GPL-3.0 (its base is a fork of blackmatrix7/ios_rule_script, GPL-2.0). Fetched per build and unioned into the sets above.
 - WeChat Work entries: Tencent's official domain/IP list (https://res.mail.qq.com/zh_CN/wework_ip/latest.html).
+- `behavior-security` sources: [Thoseyearsbrian/Aegis](https://github.com/Thoseyearsbrian/Aegis) `BehaviorDomain` + 7 block lists (archived 2026-12-04); [ESET malware-ioc](https://github.com/eset/malware-ioc) network IOCs; [abuse.ch](https://abuse.ch/) URLhaus + ThreatFox + Feodo Tracker (free Auth-Key, sent as the `Auth-Key` header; the daily build reads it from the `ABUSECH_AUTH_KEY` GitHub Secret); [OpenPhish](https://openphish.com/) public feed; [Destroylist](https://github.com/phishdestroy/destroylist) `Primary Content` (HTTP content-verified phishing domains); [AlienVault OTX](https://otx.alienvault.com/) subscribed pulses (free API key, sent as the `X-OTX-API-KEY` header; the daily build reads it from the `OTX_API_KEY` GitHub Secret); [FireHOL blocklist-ipsets](https://github.com/firehol/blocklist-ipsets) `firehol_level1` + `c2_tracker` + `cybercrime`; false-positive filter: [MISP misp-warninglists](https://github.com/MISP/misp-warninglists). No ads, no adult content by design.
 """
 
 
@@ -2367,6 +3169,9 @@ def main():
             d = decompose_hits(ip_lines, get_index(other, FINAL[other]))
             print(f"IP overlap {tset} vs {other}: exact {d['exact']}, "
                   f"ip-overlap {d['ip-overlap']}")
+    print("\n== behavior-security stages ==")
+    for label, val in REPORT.get("behavior_security", {}).items():
+        print(f"{label}: {val}")
     print("\n== notes ==")
     for n in REPORT["notes"]:
         print("-", n)

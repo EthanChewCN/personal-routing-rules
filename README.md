@@ -8,7 +8,7 @@ if you want it.
 
 Built 2026-12-24 by `build.py`; regenerated from upstream on each build.
 
-## The 16 sets
+## The 17 sets
 
 | # | File | Contents | Sources |
 |---|---|---|---|
@@ -28,6 +28,14 @@ Built 2026-12-24 by `build.py`; regenerated from upstream on each build.
 | 14 | wechat.list | WeChat and WeChat Work (企业微信) domains + IPs | SynlenceRule `WeChat` + Tencent official WeChat Work list |
 | 15 | geolocation-!cn.list | Everything non-CN not already covered by the service sets, plus official service IP ranges and the ACL4SSR/dler-io proxy lists | DLC `geolocation-!cn` minus the service sets; ACL4SSR `ProxyLite` + `ProxyGFWlist` and dler-io `Proxy.yaml` (domains minus the service sets, IPs under the same tail discipline); + SynlenceRule `Global`; Telegram / CloudFront / Google / Fastly / Cloudflare / AS32934 service IPs |
 | 16 | geolocation-cn.list | Everything CN not already covered, incl. CN IPs | DLC `geolocation-cn` minus the service sets + geoip `CN`; + SynlenceRule `China` |
+| 17 | behavior-security.list | Behavior analysis (telemetry / data-collection / SDK nodes) + security IOCs (malware C&C, phishing, scam, backdoor, botnet, Pegasus, quarantine) — REJECT, evaluated first | Aegis `BehaviorDomain` + 7 block lists; ESET `malware-ioc`; abuse.ch URLhaus + ThreatFox + Feodo; OpenPhish; Destroylist `Primary Content`; OTX subscribed pulses; FireHOL level1 / C2 tracker / cybercrime; MISP warninglists as false-positive filter |
+
+`behavior-security` is a different kind of set from the other 16: it is a
+REJECT set, not a routing set. It goes **first** in `[Rule]` (see below),
+so a request to a telemetry node or a malicious host is rejected before
+any routing rule sees it. Overlap with the other sets is expected and
+harmless — first match wins, and the REJECT fires first. It carries no
+ads and no adult content by design.
 
 Two sets carry IP tails built from officially published ranges, each
 with geoip `CN` / `PRIVATE` and the ranges of every IP-carrying set
@@ -86,6 +94,7 @@ rules behind it:
 ## Recommended [Rule] order
 
 ```
+RULE-SET,https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/behavior-security.list,REJECT
 RULE-SET,https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/lan.list,<policy>
 RULE-SET,...,crypto.list,<policy>
 RULE-SET,...,tiktok.list,<policy>
@@ -119,10 +128,10 @@ Add these definitions to the `[Script]` section of your profile:
 
 ```
 [Script]
-regexp-geolocation-not-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=geolocation-!cn, engine=jsc
-regexp-geolocation-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=geolocation-cn, engine=jsc
-regexp-lan = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=lan, engine=jsc
-regexp-ai-not-cn = type=rule, script-path=https://raw.githubusercontent.com/EthanChewCN/personal-routing-rules/main/regexp-rules.js, argument=ai-!cn, engine=jsc
+regexp-geolocation-not-cn = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=geolocation-!cn, engine=jsc
+regexp-geolocation-cn = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=geolocation-cn, engine=jsc
+regexp-lan = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=lan, engine=jsc
+regexp-ai-not-cn = type=rule, script-path=https://cdn.jsdelivr.net/gh/EthanChewCN/personal-routing-rules@main/regexp-rules.js, argument=ai-!cn, engine=jsc
 ```
 
 Then add one SCRIPT rule per group to `[Rule]`, placed **directly above
@@ -172,3 +181,4 @@ every entry and which route it took.
 - Proxy lists in `geolocation-!cn`: [ACL4SSR/ACL4SSR](https://github.com/ACL4SSR/ACL4SSR) `Clash/ProxyLite.list` + `Clash/ProxyGFWlist.list` and [dler-io/Rules](https://github.com/dler-io/Rules) `Clash/Provider/Proxy.yaml`, fetched per build and unioned with DLC — domains minus sets 1-12 like the DLC base; IPs minus geoip `CN` / `PRIVATE` and the IP ranges of `lan` and sets 1-12 and the service tail, normalised to no `no-resolve`.
 - SynlenceRule lists: [SynlenceLab/SynlenceRule](https://github.com/SynlenceLab/SynlenceRule) — GPL-3.0 (its base is a fork of blackmatrix7/ios_rule_script, GPL-2.0). Fetched per build and unioned into the sets above.
 - WeChat Work entries: Tencent's official domain/IP list (https://res.mail.qq.com/zh_CN/wework_ip/latest.html).
+- `behavior-security` sources: [Thoseyearsbrian/Aegis](https://github.com/Thoseyearsbrian/Aegis) `BehaviorDomain` + 7 block lists (archived 2026-12-04); [ESET malware-ioc](https://github.com/eset/malware-ioc) network IOCs; [abuse.ch](https://abuse.ch/) URLhaus + ThreatFox + Feodo Tracker (free Auth-Key, sent as the `Auth-Key` header; the daily build reads it from the `ABUSECH_AUTH_KEY` GitHub Secret); [OpenPhish](https://openphish.com/) public feed; [Destroylist](https://github.com/phishdestroy/destroylist) `Primary Content` (HTTP content-verified phishing domains); [AlienVault OTX](https://otx.alienvault.com/) subscribed pulses (free API key, sent as the `X-OTX-API-KEY` header; the daily build reads it from the `OTX_API_KEY` GitHub Secret); [FireHOL blocklist-ipsets](https://github.com/firehol/blocklist-ipsets) `firehol_level1` + `c2_tracker` + `cybercrime`; false-positive filter: [MISP misp-warninglists](https://github.com/MISP/misp-warninglists). No ads, no adult content by design.

@@ -1,7 +1,7 @@
 # ai-!cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/category-ai-!cn (MIT); IP tail: OpenAI ChatGPT Voice list (openai.com/chatgpt-voice.json) and Anthropic (Claude), AS399358 announced prefixes, minus geoip CN/PRIVATE and the lan IP ranges; union SynlenceLab/SynlenceRule Rules/Surge/AI/AI.list (fetched per build; IP lines minus geoip CN/PRIVATE and lan like the tail)
 # Built: 2026-12-24
-# Entries: 1143 (DOMAIN-SUFFIX: 222, DOMAIN: 58, DOMAIN-KEYWORD: 2, URL-REGEX: 1, IP-CIDR: 857, IP-CIDR6: 3)
+# Entries: 1144 (DOMAIN-SUFFIX: 222, DOMAIN: 58, DOMAIN-KEYWORD: 2, URL-REGEX: 1, IP-CIDR: 857, IP-CIDR6: 3, IP-ASN: 1)
 # Regexp entries implemented as SCRIPT rules: 1 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,agentclientprotocol.com
@@ -1147,3 +1147,4 @@ IP-CIDR,191.239.243.128/32
 IP-CIDR6,2607:6bc0::/32
 IP-CIDR6,2607:6bc0::/48
 IP-CIDR6,2607:6bc0:11::/48
+IP-ASN,20473
