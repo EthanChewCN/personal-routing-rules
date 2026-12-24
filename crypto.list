@@ -1,7 +1,7 @@
 # crypto — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/category-cryptocurrency (MIT); union dler-io/Rules Surge Crypto.list and QuixoticHeart/rule-set crypto.json (fetched per build); union SynlenceLab/SynlenceRule Rules/Surge/Crypto/Crypto.list (fetched per build)
 # Built: 2026-12-24
-# Entries: 444 (DOMAIN-SUFFIX: 428, DOMAIN: 9, DOMAIN-KEYWORD: 4, PROCESS-NAME: 3)
+# Entries: 445 (DOMAIN-SUFFIX: 429, DOMAIN: 9, DOMAIN-KEYWORD: 4, PROCESS-NAME: 3)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1inch.io
 DOMAIN-SUFFIX,1ml.com
@@ -38,6 +38,7 @@ DOMAIN-SUFFIX,binance.us
 DOMAIN-SUFFIX,binance.vision
 DOMAIN-SUFFIX,binanceapi.com
 DOMAIN-SUFFIX,binancecnt.com
+DOMAIN-SUFFIX,binancefuture.com
 DOMAIN-SUFFIX,binanceru.net
 DOMAIN-SUFFIX,binancezh.be
 DOMAIN-SUFFIX,binancezh.biz
