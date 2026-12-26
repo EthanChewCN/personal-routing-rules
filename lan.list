@@ -1,6 +1,6 @@
 # lan — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/private (MIT); IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category PRIVATE (CC BY-SA 4.0); union SynlenceLab/SynlenceRule Rules/Surge/Lan/Lan.list (fetched per build; URL-REGEX dropped — its single-label-host pattern fails to compile in Surge iOS, 2026-12-22)
-# Built: 2026-12-25
+# Built: 2026-12-26
 # Entries: 160 (DOMAIN-SUFFIX: 118, DOMAIN: 14, IP-CIDR: 16, IP-CIDR6: 12)
 # Regexp entries implemented as SCRIPT rules: 1 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.

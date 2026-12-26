@@ -1,6 +1,6 @@
 # apple — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/apple (MIT), minus apple-cn; union SynlenceLab/SynlenceRule Rules/Surge/Apple/Apple.list (fetched per build, added before the apple-cn subtraction)
-# Built: 2026-12-25
+# Built: 2026-12-26
 # Entries: 1569 (DOMAIN-SUFFIX: 1496, DOMAIN: 2, DOMAIN-KEYWORD: 6, DOMAIN-WILDCARD: 15, USER-AGENT: 23, PROCESS-NAME: 13, IP-CIDR: 10, IP-CIDR6: 4)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,100beatscheap.com

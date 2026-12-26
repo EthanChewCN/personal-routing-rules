@@ -1,6 +1,6 @@
 # geolocation-cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus the service sets; plus SynlenceLab/SynlenceRule Rules/Surge/China/China.list (fetched per build; domains minus the service sets like the DLC base; IPs minus geoip CN and the service sets' ranges; USER-AGENT/PROCESS-NAME kept only where no other set carries them); IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0), minus the service sets' IP ranges
-# Built: 2026-12-25
+# Built: 2026-12-26
 # Entries: 116420 (DOMAIN-SUFFIX: 108216, DOMAIN: 6, DOMAIN-KEYWORD: 5, DOMAIN-WILDCARD: 2, URL-REGEX: 3, USER-AGENT: 27, IP-CIDR: 4491, IP-CIDR6: 3670)
 # Regexp entries converted to DOMAIN-WILDCARD: 1 — see LOSSES.md
 # Regexp entries implemented as SCRIPT rules: 2 — see regexp-rules.js and README.md

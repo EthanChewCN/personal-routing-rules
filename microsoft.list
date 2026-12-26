@@ -1,6 +1,6 @@
 # microsoft — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/microsoft (MIT), minus microsoft-cn; union SynlenceLab/SynlenceRule Rules/Surge/Microsoft/Microsoft.list (fetched per build, added before the microsoft-cn subtraction)
-# Built: 2026-12-25
+# Built: 2026-12-26
 # Entries: 641 (DOMAIN-SUFFIX: 623, DOMAIN: 9, DOMAIN-KEYWORD: 3, DOMAIN-WILDCARD: 1, USER-AGENT: 3, PROCESS-NAME: 2)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1drv.com
