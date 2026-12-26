@@ -19,7 +19,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | lan | wechat | 2/160 | 1/507 | partial-overlap |
 | lan | geolocation-!cn | 5/160 | 5/25321 | partial-overlap |
 | lan | geolocation-cn | 13/160 | 9/116420 | partial-overlap |
-| lan | behavior-security | 0/160 | 0/157368 | disjoint |
+| lan | behavior-security | 0/160 | 0/157656 | disjoint |
 | crypto | tiktok | 0/445 | 0/64 | disjoint |
 | crypto | cdn | 34/445 | 45/4903 | partial-overlap |
 | crypto | ai-!cn | 0/445 | 0/1147 | disjoint |
@@ -34,7 +34,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | crypto | wechat | 0/445 | 0/507 | disjoint |
 | crypto | geolocation-!cn | 17/445 | 12/25321 | partial-overlap |
 | crypto | geolocation-cn | 1/445 | 1/116420 | partial-overlap |
-| crypto | behavior-security | 6/445 | 8/157368 | partial-overlap |
+| crypto | behavior-security | 6/445 | 8/157656 | partial-overlap |
 | tiktok | cdn | 18/64 | 12/4903 | partial-overlap |
 | tiktok | ai-!cn | 2/64 | 2/1147 | partial-overlap |
 | tiktok | apple-cn | 0/64 | 0/304 | disjoint |
@@ -48,7 +48,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | tiktok | wechat | 0/64 | 0/507 | disjoint |
 | tiktok | geolocation-!cn | 6/64 | 2/25321 | partial-overlap |
 | tiktok | geolocation-cn | 1/64 | 1/116420 | partial-overlap |
-| tiktok | behavior-security | 1/64 | 1/157368 | partial-overlap |
+| tiktok | behavior-security | 1/64 | 1/157656 | partial-overlap |
 | cdn | ai-!cn | 53/4903 | 44/1147 | partial-overlap |
 | cdn | apple-cn | 2/4903 | 45/304 | partial-overlap |
 | cdn | apple-cdn | 3/4903 | 36/159 | partial-overlap |
@@ -61,7 +61,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | cdn | wechat | 0/4903 | 0/507 | disjoint |
 | cdn | geolocation-!cn | 1181/4903 | 556/25321 | partial-overlap |
 | cdn | geolocation-cn | 66/4903 | 41/116420 | partial-overlap |
-| cdn | behavior-security | 44/4903 | 2645/157368 | partial-overlap |
+| cdn | behavior-security | 44/4903 | 2607/157656 | partial-overlap |
 | ai-!cn | apple-cn | 0/1147 | 0/304 | disjoint |
 | ai-!cn | apple-cdn | 0/1147 | 0/159 | disjoint |
 | ai-!cn | apple | 0/1147 | 0/1569 | disjoint |
@@ -73,7 +73,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | ai-!cn | wechat | 0/1147 | 0/507 | disjoint |
 | ai-!cn | geolocation-!cn | 73/1147 | 14/25321 | partial-overlap |
 | ai-!cn | geolocation-cn | 0/1147 | 0/116420 | disjoint |
-| ai-!cn | behavior-security | 5/1147 | 671/157368 | partial-overlap |
+| ai-!cn | behavior-security | 5/1147 | 672/157656 | partial-overlap |
 | apple-cn | apple-cdn | 210/304 | 158/159 | partial-overlap |
 | apple-cn | apple | 243/304 | 7/1569 | partial-overlap |
 | apple-cn | microsoft-cdn | 0/304 | 0/49 | disjoint |
@@ -84,7 +84,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | apple-cn | wechat | 0/304 | 0/507 | disjoint |
 | apple-cn | geolocation-!cn | 0/304 | 0/25321 | disjoint |
 | apple-cn | geolocation-cn | 60/304 | 1/116420 | partial-overlap |
-| apple-cn | behavior-security | 0/304 | 0/157368 | disjoint |
+| apple-cn | behavior-security | 0/304 | 0/157656 | disjoint |
 | apple-cdn | apple | 159/159 | 7/1569 | A subset of B |
 | apple-cdn | microsoft-cdn | 0/159 | 0/49 | disjoint |
 | apple-cdn | microsoft-cn | 0/159 | 0/189 | disjoint |
@@ -94,7 +94,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | apple-cdn | wechat | 0/159 | 0/507 | disjoint |
 | apple-cdn | geolocation-!cn | 0/159 | 0/25321 | disjoint |
 | apple-cdn | geolocation-cn | 0/159 | 0/116420 | disjoint |
-| apple-cdn | behavior-security | 0/159 | 0/157368 | disjoint |
+| apple-cdn | behavior-security | 0/159 | 0/157656 | disjoint |
 | apple | microsoft-cdn | 0/1569 | 0/49 | disjoint |
 | apple | microsoft-cn | 0/1569 | 0/189 | disjoint |
 | apple | microsoft | 4/1569 | 3/641 | partial-overlap |
@@ -103,7 +103,7 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | apple | wechat | 0/1569 | 0/507 | disjoint |
 | apple | geolocation-!cn | 102/1569 | 11/25321 | partial-overlap |
 | apple | geolocation-cn | 33/1569 | 9/116420 | partial-overlap |
-| apple | behavior-security | 1/1569 | 6/157368 | partial-overlap |
+| apple | behavior-security | 1/1569 | 6/157656 | partial-overlap |
 | microsoft-cdn | microsoft-cn | 43/49 | 43/189 | partial-overlap |
 | microsoft-cdn | microsoft | 47/49 | 3/641 | partial-overlap |
 | microsoft-cdn | download | 35/49 | 4/2023 | partial-overlap |
@@ -111,35 +111,35 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 | microsoft-cdn | wechat | 0/49 | 0/507 | disjoint |
 | microsoft-cdn | geolocation-!cn | 0/49 | 0/25321 | disjoint |
 | microsoft-cdn | geolocation-cn | 0/49 | 0/116420 | disjoint |
-| microsoft-cdn | behavior-security | 0/49 | 0/157368 | disjoint |
+| microsoft-cdn | behavior-security | 0/49 | 0/157656 | disjoint |
 | microsoft-cn | microsoft | 59/189 | 7/641 | partial-overlap |
 | microsoft-cn | download | 38/189 | 4/2023 | partial-overlap |
 | microsoft-cn | streaming | 0/189 | 0/2371 | disjoint |
 | microsoft-cn | wechat | 0/189 | 0/507 | disjoint |
 | microsoft-cn | geolocation-!cn | 0/189 | 0/25321 | disjoint |
 | microsoft-cn | geolocation-cn | 101/189 | 1/116420 | partial-overlap |
-| microsoft-cn | behavior-security | 0/189 | 0/157368 | disjoint |
+| microsoft-cn | behavior-security | 0/189 | 0/157656 | disjoint |
 | microsoft | download | 27/641 | 55/2023 | partial-overlap |
 | microsoft | streaming | 23/641 | 11/2371 | partial-overlap |
 | microsoft | wechat | 0/641 | 0/507 | disjoint |
 | microsoft | geolocation-!cn | 22/641 | 10/25321 | partial-overlap |
 | microsoft | geolocation-cn | 22/641 | 1/116420 | partial-overlap |
-| microsoft | behavior-security | 7/641 | 44/157368 | partial-overlap |
+| microsoft | behavior-security | 7/641 | 44/157656 | partial-overlap |
 | download | streaming | 305/2023 | 8/2371 | partial-overlap |
 | download | wechat | 1/2023 | 1/507 | partial-overlap |
 | download | geolocation-!cn | 377/2023 | 166/25321 | partial-overlap |
 | download | geolocation-cn | 48/2023 | 12/116420 | partial-overlap |
-| download | behavior-security | 41/2023 | 259/157368 | partial-overlap |
+| download | behavior-security | 41/2023 | 259/157656 | partial-overlap |
 | streaming | wechat | 0/2371 | 0/507 | disjoint |
 | streaming | geolocation-!cn | 152/2371 | 35/25321 | partial-overlap |
 | streaming | geolocation-cn | 11/2371 | 6/116420 | partial-overlap |
-| streaming | behavior-security | 18/2371 | 296/157368 | partial-overlap |
+| streaming | behavior-security | 17/2371 | 295/157656 | partial-overlap |
 | wechat | geolocation-!cn | 0/507 | 0/25321 | disjoint |
 | wechat | geolocation-cn | 46/507 | 10/116420 | partial-overlap |
-| wechat | behavior-security | 13/507 | 23/157368 | partial-overlap |
+| wechat | behavior-security | 18/507 | 27/157656 | partial-overlap |
 | geolocation-!cn | geolocation-cn | 710/25321 | 564/116420 | partial-overlap |
-| geolocation-!cn | behavior-security | 173/25321 | 2637/157368 | partial-overlap |
-| geolocation-cn | behavior-security | 785/116420 | 14128/157368 | partial-overlap |
+| geolocation-!cn | behavior-security | 174/25321 | 2643/157656 | partial-overlap |
+| geolocation-cn | behavior-security | 789/116420 | 14213/157656 | partial-overlap |
 
 ## Notable
 
@@ -171,12 +171,12 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 - **cdn × streaming**: partial-overlap (A→B 187, B→A 137).
 - **cdn × geolocation-!cn**: partial-overlap (A→B 1181, B→A 556).
 - **cdn × geolocation-cn**: partial-overlap (A→B 66, B→A 41).
-- **cdn × behavior-security**: partial-overlap (A→B 44, B→A 2645).
+- **cdn × behavior-security**: partial-overlap (A→B 44, B→A 2607).
 - **ai-!cn × microsoft**: partial-overlap (A→B 19, B→A 13).
 - **ai-!cn × download**: partial-overlap (A→B 10, B→A 9).
 - **ai-!cn × streaming**: partial-overlap (A→B 30, B→A 31).
 - **ai-!cn × geolocation-!cn**: partial-overlap (A→B 73, B→A 14).
-- **ai-!cn × behavior-security**: partial-overlap (A→B 5, B→A 671).
+- **ai-!cn × behavior-security**: partial-overlap (A→B 5, B→A 672).
 - **apple-cn × apple-cdn**: partial-overlap (A→B 210, B→A 158).
 - **apple-cn × apple**: partial-overlap (A→B 243, B→A 7).
 - **apple-cn × microsoft**: partial-overlap (A→B 44, B→A 1).
@@ -209,9 +209,9 @@ Computed from the actual output files on 2026-12-26. Two entries count as inters
 - **download × behavior-security**: partial-overlap (A→B 41, B→A 259).
 - **streaming × geolocation-!cn**: partial-overlap (A→B 152, B→A 35).
 - **streaming × geolocation-cn**: partial-overlap (A→B 11, B→A 6).
-- **streaming × behavior-security**: partial-overlap (A→B 18, B→A 296).
+- **streaming × behavior-security**: partial-overlap (A→B 17, B→A 295).
 - **wechat × geolocation-cn**: partial-overlap (A→B 46, B→A 10).
-- **wechat × behavior-security**: partial-overlap (A→B 13, B→A 23).
+- **wechat × behavior-security**: partial-overlap (A→B 18, B→A 27).
 - **geolocation-!cn × geolocation-cn**: partial-overlap (A→B 710, B→A 564).
-- **geolocation-!cn × behavior-security**: partial-overlap (A→B 173, B→A 2637).
-- **geolocation-cn × behavior-security**: partial-overlap (A→B 785, B→A 14128).
+- **geolocation-!cn × behavior-security**: partial-overlap (A→B 174, B→A 2643).
+- **geolocation-cn × behavior-security**: partial-overlap (A→B 789, B→A 14213).
