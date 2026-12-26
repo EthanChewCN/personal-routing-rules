@@ -1,7 +1,7 @@
 # download — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/domainset/download.conf + List/non_ip/download.conf (AGPL-3.0); union SynlenceLab/SynlenceRule Rules/Surge/Download/Download.list (fetched per build; 2 slow URL-REGEX dropped — BT/tracker and 360 patterns, Surge iOS slow-eval warnings 2026-12-22)
 # Built: 2026-12-26
-# Entries: 2023 (DOMAIN-SUFFIX: 538, DOMAIN: 1435, DOMAIN-KEYWORD: 5, DOMAIN-WILDCARD: 9, URL-REGEX: 6, PROCESS-NAME: 30)
+# Entries: 2022 (DOMAIN-SUFFIX: 538, DOMAIN: 1434, DOMAIN-KEYWORD: 5, DOMAIN-WILDCARD: 9, URL-REGEX: 6, PROCESS-NAME: 30)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1fichier.com
 DOMAIN-SUFFIX,1fichier.info
@@ -1612,7 +1612,6 @@ DOMAIN,mirrors-ubuntu.behostings.com
 DOMAIN,mirrors.accretive-networks.net
 DOMAIN,mirrors.advancedhosters.com
 DOMAIN,mirrors.ae-online.de
-DOMAIN,mirrors.aliyun.com
 DOMAIN,mirrors.arpnetworks.com
 DOMAIN,mirrors.asnet.am
 DOMAIN,mirrors.atlas.net.co

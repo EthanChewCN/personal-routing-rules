@@ -1,7 +1,7 @@
 # cdn — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0); union SynlenceLab/SynlenceRule Rules/Surge/Cdn/Cdn.list (fetched per build)
 # Built: 2026-12-26
-# Entries: 4903 (DOMAIN-SUFFIX: 1415, DOMAIN: 3407, DOMAIN-KEYWORD: 20, DOMAIN-WILDCARD: 61)
+# Entries: 4906 (DOMAIN-SUFFIX: 1416, DOMAIN: 3409, DOMAIN-KEYWORD: 20, DOMAIN-WILDCARD: 61)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1a-1791.com
 DOMAIN-SUFFIX,1passwordusercontent.ca
@@ -471,6 +471,7 @@ DOMAIN-SUFFIX,edgestorewebcdn.azureedge.net
 DOMAIN-SUFFIX,edgesuite.net
 DOMAIN-SUFFIX,eggjs.org
 DOMAIN-SUFFIX,ehgt.org
+DOMAIN-SUFFIX,elfsightcdn.com
 DOMAIN-SUFFIX,els-cdn.com
 DOMAIN-SUFFIX,embedgram.com
 DOMAIN-SUFFIX,emotivecdn.io
@@ -1578,6 +1579,7 @@ DOMAIN,assets.cloudpilot.ai
 DOMAIN,assets.cmcmarkets.com
 DOMAIN,assets.codeguru.com
 DOMAIN,assets.codepen.io
+DOMAIN,assets.coderabbit.ai
 DOMAIN,assets.coinbase.com
 DOMAIN,assets.coingecko.com
 DOMAIN,assets.context.ly
@@ -3554,6 +3556,7 @@ DOMAIN,media.infosec.exchange
 DOMAIN,media.inhumanity.com
 DOMAIN,media.invisioncic.com
 DOMAIN,media.istockphoto.com
+DOMAIN,media.jewelfeed.com
 DOMAIN,media.karousell.com
 DOMAIN,media.kit.com
 DOMAIN,media.lantern.io
