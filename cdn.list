@@ -1,7 +1,7 @@
 # cdn — Surge RULE-SET (personal-routing-rules)
 # Sources: Sukka ruleset.skk.moe List/domainset/cdn.conf + List/non_ip/cdn.conf (AGPL-3.0); union SynlenceLab/SynlenceRule Rules/Surge/Cdn/Cdn.list (fetched per build)
 # Built: 2026-12-27
-# Entries: 4906 (DOMAIN-SUFFIX: 1416, DOMAIN: 3409, DOMAIN-KEYWORD: 20, DOMAIN-WILDCARD: 61)
+# Entries: 4910 (DOMAIN-SUFFIX: 1417, DOMAIN: 3412, DOMAIN-KEYWORD: 20, DOMAIN-WILDCARD: 61)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1a-1791.com
 DOMAIN-SUFFIX,1passwordusercontent.ca
@@ -179,6 +179,7 @@ DOMAIN-SUFFIX,bestjavcdn.com
 DOMAIN-SUFFIX,betterstackcdn.com
 DOMAIN-SUFFIX,bftuvip.com
 DOMAIN-SUFFIX,bfzypic.com
+DOMAIN-SUFFIX,bgbstatic.com
 DOMAIN-SUFFIX,bgstatic.com
 DOMAIN-SUFFIX,biccam.com
 DOMAIN-SUFFIX,bigcdn.cc
@@ -2176,6 +2177,7 @@ DOMAIN,cdn.javmiku.com
 DOMAIN,cdn.jetboost.io
 DOMAIN,cdn.jetphotos.com
 DOMAIN,cdn.jitbit.com
+DOMAIN,cdn.jjdsn.site
 DOMAIN,cdn.joincommunity.xyz
 DOMAIN,cdn.joinhoney.com
 DOMAIN,cdn.jolipage.co
@@ -3250,6 +3252,7 @@ DOMAIN,img.fortawesome.com
 DOMAIN,img.freepik.com
 DOMAIN,img.fzf404.art
 DOMAIN,img.gs
+DOMAIN,img.gurenla.com
 DOMAIN,img.hellofresh.com
 DOMAIN,img.helpnetsecurity.com
 DOMAIN,img.hentaihaven.xxx
@@ -4821,6 +4824,7 @@ DOMAIN,www.gstatic.com
 DOMAIN,www.pngmart.com
 DOMAIN,www.tbstat.com
 DOMAIN,www.typescriptlang.org
+DOMAIN,wwwfile.realtek.com
 DOMAIN,wwwimages2.adobe.com
 DOMAIN,ximage.c-spanvideo.org
 DOMAIN,xpaywalletcdn.azureedge.net
