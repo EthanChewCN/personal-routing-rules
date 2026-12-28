@@ -1,7 +1,7 @@
 # geolocation-!cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-!cn (MIT), minus the service sets; plus ACL4SSR/ACL4SSR Clash ProxyLite.list + ProxyGFWlist.list and dler-io/Rules Clash Provider Proxy.yaml (fetched per build; domains minus the service sets like the DLC base; IPs minus geoip CN/PRIVATE and the IP ranges of lan and the service sets and the service tail); plus SynlenceLab/SynlenceRule Rules/Surge/Global/Global.list (fetched per build; domains minus the service sets like the DLC base; IPs under the same tail discipline; USER-AGENT/PROCESS-NAME kept only where no service set carries them); IP tail: official service ranges (AS32934 announced prefixes (Meta per its official docs); Amazon CloudFront (ip-ranges.amazonaws.com, service=CLOUDFRONT); Cloudflare (cloudflare.com/ips-v4 + ips-v6); Fastly (api.fastly.com/public-ip-list); Google (gstatic.com/ipranges/goog.json); Telegram (core.telegram.org/resources/cidr.txt)), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges
 # Built: 2026-12-28
-# Entries: 25321 (DOMAIN-SUFFIX: 24677, DOMAIN: 23, DOMAIN-KEYWORD: 26, USER-AGENT: 7, IP-CIDR: 519, IP-CIDR6: 69)
+# Entries: 25337 (DOMAIN-SUFFIX: 24693, DOMAIN: 23, DOMAIN-KEYWORD: 26, USER-AGENT: 7, IP-CIDR: 519, IP-CIDR6: 69)
 # Regexp entries implemented as SCRIPT rules: 157 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,000webhost.com
@@ -19740,6 +19740,7 @@ DOMAIN-SUFFIX,steemitwallet.com
 DOMAIN-SUFFIX,steezylist.com
 DOMAIN-SUFFIX,steganos.com
 DOMAIN-SUFFIX,steganos.net
+DOMAIN-SUFFIX,stel.com
 DOMAIN-SUFFIX,stellasora.global
 DOMAIN-SUFFIX,stepchina.com
 DOMAIN-SUFFIX,stepdaughter.love
@@ -21733,6 +21734,7 @@ DOMAIN-SUFFIX,v.roucdn
 DOMAIN-SUFFIX,v0.com
 DOMAIN-SUFFIX,v2.help
 DOMAIN-SUFFIX,v2ex.com
+DOMAIN-SUFFIX,v2ex.pro
 DOMAIN-SUFFIX,v2fly.org
 DOMAIN-SUFFIX,v2mm.tech
 DOMAIN-SUFFIX,v2ph.com
@@ -24350,8 +24352,22 @@ DOMAIN-SUFFIX,youtooz.com
 DOMAIN-SUFFIX,youtrack.cloud
 DOMAIN-SUFFIX,youtrannytube.com
 DOMAIN-SUFFIX,youtube-3rd-party.com
+DOMAIN-SUFFIX,youtube.co.it
+DOMAIN-SUFFIX,youtube.co.me
+DOMAIN-SUFFIX,youtube.co.ni
+DOMAIN-SUFFIX,youtube.co.nl
+DOMAIN-SUFFIX,youtube.co.rs
+DOMAIN-SUFFIX,youtube.com.cy
+DOMAIN-SUFFIX,youtube.com.kh
+DOMAIN-SUFFIX,youtube.ec
+DOMAIN-SUFFIX,youtube.hn
+DOMAIN-SUFFIX,youtube.id
+DOMAIN-SUFFIX,youtube.li
+DOMAIN-SUFFIX,youtubebrandcast.com
 DOMAIN-SUFFIX,youtubecisco.com
 DOMAIN-SUFFIX,youtubecn.com
+DOMAIN-SUFFIX,youtubemusic.com
+DOMAIN-SUFFIX,youtubetv.com
 DOMAIN-SUFFIX,youversion.com
 DOMAIN-SUFFIX,youversionapi.com
 DOMAIN-SUFFIX,youwin.com
