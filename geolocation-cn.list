@@ -1,7 +1,7 @@
 # geolocation-cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-cn (MIT), minus the service sets; plus SynlenceLab/SynlenceRule Rules/Surge/China/China.list (fetched per build; domains minus the service sets like the DLC base; IPs minus geoip CN and the service sets' ranges; USER-AGENT/PROCESS-NAME kept only where no other set carries them); IP tail: Loyalsoldier/v2ray-rules-dat geoip.dat category CN (CC BY-SA 4.0), minus the service sets' IP ranges
 # Built: 2026-12-29
-# Entries: 116420 (DOMAIN-SUFFIX: 108216, DOMAIN: 6, DOMAIN-KEYWORD: 5, DOMAIN-WILDCARD: 2, URL-REGEX: 3, USER-AGENT: 27, IP-CIDR: 4491, IP-CIDR6: 3670)
+# Entries: 116435 (DOMAIN-SUFFIX: 108231, DOMAIN: 6, DOMAIN-KEYWORD: 5, DOMAIN-WILDCARD: 2, URL-REGEX: 3, USER-AGENT: 27, IP-CIDR: 4491, IP-CIDR6: 3670)
 # Regexp entries converted to DOMAIN-WILDCARD: 1 — see LOSSES.md
 # Regexp entries implemented as SCRIPT rules: 2 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
@@ -10523,6 +10523,10 @@ DOMAIN-SUFFIX,allptt.com
 DOMAIN-SUFFIX,allrace.com
 DOMAIN-SUFFIX,allred.vip
 DOMAIN-SUFFIX,allsafeip.com
+DOMAIN-SUFFIX,allsaints.group
+DOMAIN-SUFFIX,allsaints.site
+DOMAIN-SUFFIX,allsaints.tv
+DOMAIN-SUFFIX,allsaintsm.com
 DOMAIN-SUFFIX,allsaintsmusic.com
 DOMAIN-SUFFIX,allschool.com
 DOMAIN-SUFFIX,allschoolcdn.com
@@ -11766,6 +11770,9 @@ DOMAIN-SUFFIX,aso100.com
 DOMAIN-SUFFIX,aso114.com
 DOMAIN-SUFFIX,aso120.com
 DOMAIN-SUFFIX,asoasm.com
+DOMAIN-SUFFIX,asofme.com
+DOMAIN-SUFFIX,asofone.com
+DOMAIN-SUFFIX,asofone.xyz
 DOMAIN-SUFFIX,asosde.com
 DOMAIN-SUFFIX,asosoaiid.com
 DOMAIN-SUFFIX,asp168.com
@@ -12618,6 +12625,7 @@ DOMAIN-SUFFIX,baiduwebgame.com
 DOMAIN-SUFFIX,baiduxiaodai.com
 DOMAIN-SUFFIX,baiduxiaoshuo.com
 DOMAIN-SUFFIX,baiduyangguang.org
+DOMAIN-SUFFIX,baiduyijian.com
 DOMAIN-SUFFIX,baiduyun.com
 DOMAIN-SUFFIX,baiduyun.wiki
 DOMAIN-SUFFIX,baiduyuncdn.com
@@ -17977,6 +17985,7 @@ DOMAIN-SUFFIX,cddq120.com
 DOMAIN-SUFFIX,cddscj.com
 DOMAIN-SUFFIX,cddsgk.com
 DOMAIN-SUFFIX,cddwlkj.com
+DOMAIN-SUFFIX,cddyjy.com
 DOMAIN-SUFFIX,cdeaa.com
 DOMAIN-SUFFIX,cdedu.com
 DOMAIN-SUFFIX,cdeledu.com
@@ -18703,6 +18712,7 @@ DOMAIN-SUFFIX,cgreentown.com
 DOMAIN-SUFFIX,cgris.net
 DOMAIN-SUFFIX,cgrpark.com
 DOMAIN-SUFFIX,cgrzzl.com
+DOMAIN-SUFFIX,cgsan.com
 DOMAIN-SUFFIX,cgsec.com
 DOMAIN-SUFFIX,cgsfusion.com
 DOMAIN-SUFFIX,cgsoft.net
@@ -25130,6 +25140,7 @@ DOMAIN-SUFFIX,cyrx.com
 DOMAIN-SUFFIX,cys.world
 DOMAIN-SUFFIX,cysq.com
 DOMAIN-SUFFIX,cystool.com
+DOMAIN-SUFFIX,cysuo.com
 DOMAIN-SUFFIX,cyswkj.com
 DOMAIN-SUFFIX,cyswxa.com
 DOMAIN-SUFFIX,cysy-cn.com
@@ -28289,6 +28300,7 @@ DOMAIN-SUFFIX,doubaninfo.com
 DOMAIN-SUFFIX,doubanio.com
 DOMAIN-SUFFIX,doubao-dev.com
 DOMAIN-SUFFIX,doubao.com
+DOMAIN-SUFFIX,doubao.link
 DOMAIN-SUFFIX,doubaoapps.com
 DOMAIN-SUFFIX,doubaocdn.com
 DOMAIN-SUFFIX,doubaozhidao.com
@@ -55061,6 +55073,7 @@ DOMAIN-SUFFIX,kdcloud.com
 DOMAIN-SUFFIX,kdclub.net
 DOMAIN-SUFFIX,kdcnu.com
 DOMAIN-SUFFIX,kdf.ink
+DOMAIN-SUFFIX,kdgalaxy.com
 DOMAIN-SUFFIX,kdgcsoft.com
 DOMAIN-SUFFIX,kdhaf.com
 DOMAIN-SUFFIX,kdhj-edu.net
@@ -71568,6 +71581,7 @@ DOMAIN-SUFFIX,qianwa.com
 DOMAIN-SUFFIX,qianwanku.com
 DOMAIN-SUFFIX,qianwen.com
 DOMAIN-SUFFIX,qianwenai.com
+DOMAIN-SUFFIX,qianwenaiapi.com
 DOMAIN-SUFFIX,qianxiangbank.com
 DOMAIN-SUFFIX,qianxibj.net
 DOMAIN-SUFFIX,qianximiye.com
@@ -84949,6 +84963,7 @@ DOMAIN-SUFFIX,tencentcloudga030.net
 DOMAIN-SUFFIX,tencentcloudipv6.com
 DOMAIN-SUFFIX,tencentcloudlab.com
 DOMAIN-SUFFIX,tencentcloudlive.com
+DOMAIN-SUFFIX,tencentcloudmaas.com
 DOMAIN-SUFFIX,tencentcloudmarket.com
 DOMAIN-SUFFIX,tencentcloudmq.com
 DOMAIN-SUFFIX,tencentcloudns.com

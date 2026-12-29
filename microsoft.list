@@ -1,7 +1,8 @@
 # microsoft — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/microsoft (MIT), minus microsoft-cn; union SynlenceLab/SynlenceRule Rules/Surge/Microsoft/Microsoft.list (fetched per build, added before the microsoft-cn subtraction)
 # Built: 2026-12-29
-# Entries: 641 (DOMAIN-SUFFIX: 623, DOMAIN: 9, DOMAIN-KEYWORD: 3, DOMAIN-WILDCARD: 1, USER-AGENT: 3, PROCESS-NAME: 2)
+# Entries: 644 (DOMAIN-SUFFIX: 625, DOMAIN: 9, DOMAIN-KEYWORD: 3, DOMAIN-WILDCARD: 1, URL-REGEX: 1, USER-AGENT: 3, PROCESS-NAME: 2)
+# Regexp entries implemented as SCRIPT rules: 1 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,1drv.com
 DOMAIN-SUFFIX,1drv.ms
@@ -48,6 +49,7 @@ DOMAIN-SUFFIX,azurecosmos.net
 DOMAIN-SUFFIX,azurecosmosdb.com
 DOMAIN-SUFFIX,azurecosmosdb.info
 DOMAIN-SUFFIX,azurecosmosdb.net
+DOMAIN-SUFFIX,azurecr.io
 DOMAIN-SUFFIX,azuredatabricks.net
 DOMAIN-SUFFIX,azuredevopslaunch.com
 DOMAIN-SUFFIX,azuredigitaltwin.com
@@ -220,6 +222,7 @@ DOMAIN-SUFFIX,img-prod-cms-rt-microsoft-com.akamaized.net
 DOMAIN-SUFFIX,img-s-msn-com.akamaized.net
 DOMAIN-SUFFIX,ingads.com
 DOMAIN-SUFFIX,insiderdevtour.com
+DOMAIN-SUFFIX,int-azure-api.net
 DOMAIN-SUFFIX,internetexplorer.co
 DOMAIN-SUFFIX,internetexplorer.com
 DOMAIN-SUFFIX,intunewiki.com
@@ -639,6 +642,7 @@ DOMAIN-KEYWORD,1drv
 DOMAIN-KEYWORD,onedrive
 DOMAIN-KEYWORD,skydrive
 DOMAIN-WILDCARD,onedrive.*
+URL-REGEX,^https?://productionresultssa\d+\.blob\.core\.windows\.net(?::\d+)?(?:/|$)
 USER-AGENT,Microsoft*
 USER-AGENT,OneDrive*
 USER-AGENT,OneDriveiOSApp*

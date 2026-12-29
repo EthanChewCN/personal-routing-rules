@@ -1,8 +1,8 @@
 # geolocation-!cn — Surge RULE-SET (personal-routing-rules)
 # Sources: v2fly/domain-list-community data/geolocation-!cn (MIT), minus the service sets; plus ACL4SSR/ACL4SSR Clash ProxyLite.list + ProxyGFWlist.list and dler-io/Rules Clash Provider Proxy.yaml (fetched per build; domains minus the service sets like the DLC base; IPs minus geoip CN/PRIVATE and the IP ranges of lan and the service sets and the service tail); plus SynlenceLab/SynlenceRule Rules/Surge/Global/Global.list (fetched per build; domains minus the service sets like the DLC base; IPs under the same tail discipline; USER-AGENT/PROCESS-NAME kept only where no service set carries them); IP tail: official service ranges (AS32934 announced prefixes (Meta per its official docs); Amazon CloudFront (ip-ranges.amazonaws.com, service=CLOUDFRONT); Cloudflare (cloudflare.com/ips-v4 + ips-v6); Fastly (api.fastly.com/public-ip-list); Google (gstatic.com/ipranges/goog.json); Telegram (core.telegram.org/resources/cidr.txt)), each minus geoip CN/PRIVATE and the lan/streaming/ai-!cn IP ranges
 # Built: 2026-12-29
-# Entries: 25337 (DOMAIN-SUFFIX: 24693, DOMAIN: 23, DOMAIN-KEYWORD: 26, USER-AGENT: 7, IP-CIDR: 519, IP-CIDR6: 69)
-# Regexp entries implemented as SCRIPT rules: 157 — see regexp-rules.js and README.md
+# Entries: 25338 (DOMAIN-SUFFIX: 24694, DOMAIN: 23, DOMAIN-KEYWORD: 26, USER-AGENT: 7, IP-CIDR: 519, IP-CIDR6: 69)
+# Regexp entries implemented as SCRIPT rules: 158 — see regexp-rules.js and README.md
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,000webhost.com
 DOMAIN-SUFFIX,01.org
@@ -2444,7 +2444,6 @@ DOMAIN-SUFFIX,aziani.com
 DOMAIN-SUFFIX,azirevpn.com
 DOMAIN-SUFFIX,aznude.com
 DOMAIN-SUFFIX,azubu.tv
-DOMAIN-SUFFIX,azurecr.io
 DOMAIN-SUFFIX,b-eroland.net
 DOMAIN-SUFFIX,b-ok.africa
 DOMAIN-SUFFIX,b-ok.asia
@@ -9031,7 +9030,6 @@ DOMAIN-SUFFIX,google.ac
 DOMAIN-SUFFIX,google.ad
 DOMAIN-SUFFIX,google.ae
 DOMAIN-SUFFIX,google.af
-DOMAIN-SUFFIX,google.ai
 DOMAIN-SUFFIX,google.al
 DOMAIN-SUFFIX,google.am
 DOMAIN-SUFFIX,google.as
@@ -17759,6 +17757,7 @@ DOMAIN-SUFFIX,reg.ru
 DOMAIN-SUFFIX,regex101.com
 DOMAIN-SUFFIX,regiongold.com
 DOMAIN-SUFFIX,registeridm.com
+DOMAIN-SUFFIX,regprivate.ru
 DOMAIN-SUFFIX,reimu.net
 DOMAIN-SUFFIX,reiporno.com
 DOMAIN-SUFFIX,relateiq.com
@@ -19670,6 +19669,7 @@ DOMAIN-SUFFIX,starlink.com
 DOMAIN-SUFFIX,starott.com
 DOMAIN-SUFFIX,starp2p.com
 DOMAIN-SUFFIX,starplus.com
+DOMAIN-SUFFIX,starrails.com
 DOMAIN-SUFFIX,starship-ent.com
 DOMAIN-SUFFIX,starsze.icu
 DOMAIN-SUFFIX,start.ru
@@ -21674,6 +21674,7 @@ DOMAIN-SUFFIX,utcnist.colorado.edu
 DOMAIN-SUFFIX,utcnist2.colorado.edu
 DOMAIN-SUFFIX,utcnist3.colorado.edu
 DOMAIN-SUFFIX,utdstc.com
+DOMAIN-SUFFIX,utopia.cool
 DOMAIN-SUFFIX,utopianpal.com
 DOMAIN-SUFFIX,uu-gg.com
 DOMAIN-SUFFIX,uug22.com

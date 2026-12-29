@@ -4,7 +4,7 @@
 // `regexp:` entries that Surge rule types cannot express, so a
 // SCRIPT rule using this script matches them with full fidelity.
 // Patterns: v2fly/domain-list-community (MIT License).
-// Built: 2026-12-29. Groups: lan: 1, ai-!cn: 1, geolocation-!cn: 157, geolocation-cn: 2.
+// Built: 2026-12-29. Groups: lan: 1, ai-!cn: 1, microsoft: 1, geolocation-!cn: 158, geolocation-cn: 2.
 //
 // Required wiring in the Surge profile (see README.md):
 //
@@ -30,6 +30,9 @@ var PATTERNS = {
   ],
   "ai-!cn": [
     "^chatgpt-async-webps-prod-\\S+-\\d+\\.webpubsub\\.azure\\.com$"
+  ],
+  "microsoft": [
+    "^productionresultssa\\d+\\.blob\\.core\\.windows\\.net$"
   ],
   "geolocation-!cn": [
     "^chatgpt-async-webps-prod-\\S+-\\d+\\.webpubsub\\.azure\\.com$",
@@ -184,6 +187,7 @@ var PATTERNS = {
     "(^|\\.)zztt[1-6][0-9]\\.com$",
     "(^|\\.)zzz[1-9][0-9]\\.top$",
     ".+\\.dkr\\.ecr\\.[^\\.]+\\.amazonaws\\.com$",
+    "^productionresultssa\\d+\\.blob\\.core\\.windows\\.net$",
     "^r+[0-9]+(---|\\.)sn-(2x3|ni5|j5o)\\w{5}\\.xn--ngstr-lra8j\\.com$",
     "^r+[0-9]+(---|\\.)sn-(2x3|ni5|j5o)\\w{5}\\.googlevideo\\.com$",
     ".+\\.awsdns-cn-[0-9][0-9]\\.(biz|com|net|top)$",

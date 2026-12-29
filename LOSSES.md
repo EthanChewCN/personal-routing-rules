@@ -10,7 +10,7 @@ DLC `regexp:` entries target hostnames; Surge has no host-regexp rule type (URL-
 
 - `regexp:^.+-mihayo\.akamaized\.net$` → `DOMAIN-WILDCARD,?*-mihayo.akamaized.net` (set: geolocation-cn)
 
-## Implemented as SCRIPT rules (in regexp-rules.js) (161)
+## Implemented as SCRIPT rules (in regexp-rules.js) (163)
 
 ### lan (1)
 
@@ -20,7 +20,11 @@ DLC `regexp:` entries target hostnames; Surge has no host-regexp rule type (URL-
 
 - `regexp:^chatgpt-async-webps-prod-\S+-\d+\.webpubsub\.azure\.com$`
 
-### geolocation-!cn (157)
+### microsoft (1)
+
+- `regexp:^productionresultssa\d+\.blob\.core\.windows\.net$`
+
+### geolocation-!cn (158)
 
 - `regexp:(^|\.)13mei[5-7]\.buzz$`
 - `regexp:(^|\.)18j[efg]\.life$`
@@ -177,6 +181,7 @@ DLC `regexp:` entries target hostnames; Surge has no host-regexp rule type (URL-
 - `regexp:^epicgames-download\d\.akamaized\.net$`
 - `regexp:^ewcdn[0-9]+\.nowe\.com$`
 - `regexp:^hses[1-7]?\.akamaized\.net$`
+- `regexp:^productionresultssa\d+\.blob\.core\.windows\.net$`
 - `regexp:^r+[0-9]+(---|\.)sn-(2x3|ni5|j5o)\w{5}\.googlevideo\.com$`
 - `regexp:^r+[0-9]+(---|\.)sn-(2x3|ni5|j5o)\w{5}\.xn--ngstr-lra8j\.com$`
 
