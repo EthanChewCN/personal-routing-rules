@@ -1592,9 +1592,15 @@ def load_aegis(name):
 # scope. The MISP warninglists filter and the SHARED_HOSTS guard
 # still run on top as safety nets.
 
-HAGEZI_TIF_DOMAINS = ("https://raw.githubusercontent.com/hagezi/"
+# 2026-12-31: the GitHub repo hagezi/dns-blocklists is gone
+# (repo API 404, github.com page 404 with no redirect, the author's
+# public repo list is empty) — raw.githubusercontent.com 404s for both
+# files. HaGeZi's own mirror still serves them live, same paths and
+# format, so fetch from there. jsDelivr only serves a stale cache
+# (its version lookup already 404s), do not use it.
+HAGEZI_TIF_DOMAINS = ("https://hagezi.doxx.net/hagezi/"
                       "dns-blocklists/main/adblock/tif.mini.txt")
-HAGEZI_TIF_IPS = ("https://raw.githubusercontent.com/hagezi/"
+HAGEZI_TIF_IPS = ("https://hagezi.doxx.net/hagezi/"
                   "dns-blocklists/main/adblock/tif-ips.txt")
 
 
