@@ -1,6 +1,6 @@
 # behavior-security — Surge RULE-SET (personal-routing-rules)
 # Sources: behavior analysis: Thoseyearsbrian/Aegis BehaviorDomain.list (archived 2026-12-04, frozen snapshot); security: Hagezi TIF Mini domains (adblock tif.mini.txt, ~125k) + TIF IPs (tif-ips.txt, ~38k), hagezi/dns-blocklists (GPL-3.0, rebuilt every 4 hours) — a curated threat-intel aggregate (phishing, malware, scam, fake, cryptojacking), no ads, no trackers, no API key; false-positive filter: MISP misp-warninglists (known-good domains/IPs stripped) + SHARED_HOSTS guard. NO ads, NO adult content, by Chew's word (2026-12-24)
-# Built: 2027-01-01
+# Built: 2027-01-02
 # Entries: 163214 (DOMAIN-SUFFIX: 130407, DOMAIN: 1, IP-CIDR: 32805, IP-CIDR6: 1)
 # Note: this file sets no per-rule flags; add flags such as the resolution flag on the RULE-SET reference line if wanted.
 DOMAIN-SUFFIX,0-0.fr
